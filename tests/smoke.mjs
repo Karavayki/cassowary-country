@@ -21,7 +21,13 @@ let failed = 0;
 const check = (ok, what) => { console.log((ok ? 'ok   ' : 'FAIL ') + what); if (!ok) failed++; };
 const sim = sec => p.evaluate(sec => { const w = window.__game; for (let i = 0; i < sec * 30; i++) w.tick(1 / 30); }, sec);
 const state = () => p.evaluate(() => { const w = window.__game; return { st: w.G.state, carry: w.G.carry, store: w.G.store, score: w.G.score, lvl: w.G.wave, boom: w.G.boomCarry, tier: w.G.boomTier, dog: w.dog.state, fatigue: w.dog.fatigue }; });
-const shot = async name => { await p.evaluate(() => { const w = window.__game; w.renderer.render(w.scene, w.camera); }); await p.screenshot({ path: `smoke-shots/${name}.png` }); };
+// Screenshots are a bonus: software WebGL on CI runners can be too slow to capture a frame in time.
+const shot = async name => {
+  try {
+    await p.evaluate(() => { const w = window.__game; w.renderer.render(w.scene, w.camera); });
+    await p.screenshot({ path: `smoke-shots/${name}.png`, timeout: 45000 });
+  } catch (e) { console.log(`note screenshot ${name} skipped (${e.name})`); }
+};
 
 await p.goto(page_url);
 await p.waitForFunction(() => !document.getElementById('load') && window.__game);
