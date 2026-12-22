@@ -90,8 +90,8 @@ function H(x, z) {
   const ridge = 1 - Math.abs(2 * fbm(x * 0.017 + 31, z * 0.017 - 17, 4) - 1);
   const gully = sstep(0.62, 0.8, fbm(x * 0.012 - 50, z * 0.012 + 22, 3));
   return f * (fbm(x * 0.011 + 7.3, z * 0.011 - 2.1) - 0.45) * 18
-    + far * (ridge * ridge * 11 - 3.5 - gully * 5) * 1.35
-    + sstep(38, 70, r) * (fbm(x * 0.045 - 5, z * 0.045 + 9, 3) - 0.5) * 5.4
+    + far * (ridge * ridge * 11 - 3.5 - gully * 5) * 1.35 * (1 + 0.65 * sstep(95, 210, r))   // rougher the further out
+    + sstep(38, 70, r) * (fbm(x * 0.045 - 5, z * 0.045 + 9, 3) - 0.5) * 5.4 * (1 + 0.8 * sstep(80, 200, r))
     + sstep(150, 260, r) * 16
     + (fbm(x * 0.09, z * 0.09, 2) - 0.5) * (0.25 + 0.4 * f + 0.85 * far);
 }
@@ -277,6 +277,30 @@ function addWind(mat, amp, minY, key, interactive) {
           transformed.y -= k * wk * 0.45;
         }
       }` : ''}`);
+  };
+}
+// trees and bushes lean in the same gusts that run through the grass: the whole plant bends more the
+// higher up it is (so trunk and leaves stay joined), and leaves add a quick flutter on top
+const SWAY = { flutter: { value: 1 } };
+function addSway(mat, key, amp, base, flutter) {
+  mat.windKey = 'sw' + key;
+  mat.wind = s => {
+    s.uniforms.uTime = U.time; s.uniforms.uFlutter = SWAY.flutter;
+    s.vertexShader = 'uniform float uTime;\nuniform float uFlutter;\n' + s.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
+      #ifdef USE_INSTANCING
+      vec3 sp = vec3(instanceMatrix[3][0], instanceMatrix[3][1], instanceMatrix[3][2]);
+      #else
+      vec3 sp = vec3(modelMatrix[3][0], modelMatrix[3][1], modelMatrix[3][2]);
+      #endif
+      float sh = max(position.y + ${base.toFixed(2)}, 0.0);
+      float gust = smoothstep(0.2, 1.0, sin(sp.x * 0.045 + sp.z * 0.03 - uTime * 1.3) * 0.5 + 0.5 + 0.35 * sin(sp.z * 0.11 - uTime * 0.7));
+      float ph = fract(sin(dot(sp.xz, vec2(12.9898, 78.233))) * 43758.5453) * 6.2831;
+      float sw = (sin(uTime * 0.85 + ph) * 0.55 + 0.3 * sin(uTime * 1.9 + ph * 1.7)) * (0.45 + gust) + gust * 0.9;
+      float bend = sh * sh * ${amp.toFixed(5)};
+      transformed.x += sw * bend;
+      transformed.z += (sw * 0.45 + 0.4 * sin(uTime * 1.15 + ph * 0.6)) * bend;
+      transformed.y -= abs(sw) * bend * bend * 0.4 / max(sh, 0.3);
+      ${flutter ? `transformed += objectNormal * sin(uTime * 7.3 + position.x * 3.1 + position.z * 2.7 + ph) * ${flutter.toFixed(4)} * (0.4 + gust) * min(sh * 0.25, 1.0) * uFlutter;` : ''}`);
   };
 }
 function canvasTex(w, h, draw, rep) {

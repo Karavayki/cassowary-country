@@ -190,12 +190,31 @@ function updateCass(c, dt) {
   // fear of Blue
   if (c.hp <= 0 && c.state !== 'stunned' && c.state !== 'flee') driveOff(c);
   if (c.state !== 'flee' && c.state !== 'scared' && c.state !== 'stunned' && dogD < 6.5 && dog.state !== 'sleep') { c.state = 'scared'; c.t = 0; c.scareT = 0; sfx.hiss(c.pos.x, c.pos.z); }
+  // two birds closing in on the farmer together: now and then one of them loses heart and walks off
+  c.rivalCd = (c.rivalCd || 0) - dt;
+  if ((c.state === 'stalk' || c.state === 'charge') && c.rivalCd <= 0) {
+    for (const o of cass) {
+      if (o === c || o.state === 'flee' || !o.alive) continue;
+      if ((c.pos.x - o.pos.x) ** 2 + (c.pos.z - o.pos.z) ** 2 < 3.2 * 3.2) {
+        c.rivalCd = 4;
+        if (rnd() < 0.4) { c.state = 'backoff'; c.t = 0; c.backGone = 0; c.backD = rr(18, 25); c.backYaw = Math.atan2(c.pos.x - P.pos.x, c.pos.z - P.pos.z) + rr(-0.5, 0.5); c.ag = 0.2; sfx.boom(c.pos.x, c.pos.z); }
+        break;
+      }
+    }
+  }
   switch (c.state) {
     case 'roam': {
       const v = spacing(c), m = Math.hypot(v.x, v.z);
       if (m > 0.25) { face = Math.atan2(v.x, v.z); want = clamp(m * 1.4, 0.6, 3.0); c.peck = 0; }
       else { want = 0; c.peck += dt; }
       if (playing && c.ag > 0.5) { c.state = 'stalk'; c.t = 0; sfx.boom(c.pos.x, c.pos.z); }
+      break;
+    }
+    case 'backoff': {
+      // put off by a rival close by: an unhurried walk back the way it came, then back to grazing
+      face = c.backYaw; want = 1.9; c.ag = Math.min(c.ag, 0.25); c.peck = 0;
+      c.backGone += c.speed * dt;
+      if (c.backGone > c.backD || c.t > 18) { c.state = 'roam'; c.t = 0; c.rivalCd = rr(8, 14); }
       break;
     }
     case 'stalk': {
@@ -312,14 +331,18 @@ function animateCass(c, dt) {
 }
 function hitCass(c, b, head, extra = 0) {
   if (c.state === 'flee') return;
-  const dmg = (head ? 2 : 1) + extra;
+  // the closer the farmer is when it lands, the harder it hits: within 3 m one hit sends the bird off
+  const near = Math.hypot(c.pos.x - P.pos.x, c.pos.z - P.pos.z);
+  const close = near <= 3 ? 99 : near < 6 ? 2 : near < 10 ? 1 : 0;
+  const dmg = Math.min(99, (head ? 2 : 1) + extra + close);
   c.hp = Math.max(0, c.hp - dmg);
   c.flash = 1; c.pipT = 3; drawPips(c);
   c.state = 'stunned'; c.t = 0; c.stun = head ? 1.9 : 1.2; c.stars.visible = true; c.ag = Math.max(0, c.ag - 0.3);
   c.kb.set(b.vel.x, 0, b.vel.z).normalize().multiplyScalar(head ? 4 : 5);
   c.speed = 0;
   addScore(head ? 25 : 10);
-  if (extra) { sfx.bonk(c.pos.x, c.pos.z); toast('Boomerang! +' + (head ? 25 : 10), '#ffb35a'); }
+  if (close === 99) { sfx.bonk(c.pos.x, c.pos.z); toast('Point blank! Off it runs +' + (head ? 25 : 10), '#ffd24a'); }
+  else if (extra) { sfx.bonk(c.pos.x, c.pos.z); toast('Boomerang! +' + (head ? 25 : 10), '#ffb35a'); }
   else if (head) { sfx.bonk(c.pos.x, c.pos.z); toast('Bonk! +25', '#d9f23f'); } else { sfx.hit(c.pos.x, c.pos.z); toast('+10'); }
 }
 
@@ -527,7 +550,7 @@ function updateDog(dt) {
       tx = P.pos.x; tz = P.pos.z; want = sp;
       const c = threatNear(P.pos.x, P.pos.z, 26);
       if (c && (pd < 12 || Math.hypot(c.pos.x - d.pos.x, c.pos.z - d.pos.z) < 12)) { d.state = 'chase'; d.prey = c; d.t = 0; sfx.bark(d.pos.x, d.pos.z); }
-      else if (pd < 3) { d.state = 'sit'; d.t = 0; d.bored = rr(4, 8); }
+      else if (pd < 3.4) { d.state = 'sit'; d.t = 0; d.bored = rr(4, 8); d.vel = Math.min(d.vel, 1.2); }
       break;
     }
     case 'sit': {
@@ -558,7 +581,8 @@ function updateDog(dt) {
   d.pos.x += Math.sin(d.yaw) * d.vel * dt; d.pos.z += Math.cos(d.yaw) * d.vel * dt;
   pushOut(d.pos, 0.35, 'dog');
   for (const sp of sheep) { const dx = d.pos.x - sp.pos.x, dz = d.pos.z - sp.pos.z, dd = Math.hypot(dx, dz); if (dd < 0.9 && dd > 1e-4) { d.pos.x = sp.pos.x + dx / dd * 0.9; d.pos.z = sp.pos.z + dz / dd * 0.9; } }
-  { const dx = d.pos.x - P.pos.x, dz = d.pos.z - P.pos.z, dd = Math.hypot(dx, dz); if (dd < 0.75 && dd > 1e-4) { d.pos.x = P.pos.x + dx / dd * 0.75; d.pos.z = P.pos.z + dz / dd * 0.75; } }
+  // Blue keeps about two yards from the farmer, however she got there
+  { const dx = d.pos.x - P.pos.x, dz = d.pos.z - P.pos.z, dd = Math.hypot(dx, dz); if (dd < DOG_GAP && dd > 1e-4) { d.pos.x = P.pos.x + dx / dd * DOG_GAP; d.pos.z = P.pos.z + dz / dd * DOG_GAP; } }
   const r = Math.hypot(d.pos.x, d.pos.z); if (r > 170) { d.pos.x *= 170 / r; d.pos.z *= 170 / r; dogWanderTarget(); }
   // animation: the model's own walk, gallop and idle clips, blended by speed; lying down to sleep
   const A = d.A, lying = d.state === 'sleep', sitting = d.state === 'sit';
@@ -703,54 +727,139 @@ function hudFrame(dt) {
   }
   for (let i = n; i < threatEls.length; i++) threatEls[i].style.display = 'none';
   if (G.state === 'play') $('vig').style.opacity = (danger * (0.75 + 0.25 * Math.sin(G.time * 18))).toFixed(2);
-  // nearest loose ball hint
+  // distance readouts at the right edge: an arrow that points the way relative to where you face, and metres
   let nb = null, nd = 1e9;
   for (const b of balls) { if (b.state === 'pool' || b.age < 1) continue; const d = Math.hypot(b.pos.x - P.pos.x, b.pos.z - P.pos.z); if (d < nd) { nd = d; nb = b; } }
-  const bh = $('bhl');
-  if (nb && nd > 3 && heldCount() < 8) {
-    const dx = nb.pos.x - P.pos.x, dz = nb.pos.z - P.pos.z;
-    const rx = Math.cos(P.yaw) * dx - Math.sin(P.yaw) * dz, rz = -Math.sin(P.yaw) * dx - Math.cos(P.yaw) * dz;
-    const ang = Math.atan2(rx, rz);
-    bh.style.display = 'block';
-    bh.style.transform = `translate(${Math.sin(ang) * 70}px,${-Math.cos(ang) * 70}px)`;
-    bh.textContent = '● ' + Math.round(nd) + ' m';
-  } else bh.style.display = 'none';
+  let nm = null, md = 1e9;
+  for (const b of booms) { if (b.state !== 'rest' && b.state !== 'loose') continue; const d = Math.hypot(b.pos.x - P.pos.x, b.pos.z - P.pos.z); if (d < md) { md = d; nm = b; } }
+  let nc = null, cd = 1e9;
+  for (const c of cass) { if (c.state === 'flee' || !c.alive) continue; const d = Math.hypot(c.pos.x - P.pos.x, c.pos.z - P.pos.z); if (d < cd) { cd = d; nc = c; } }
+  // a bird chasing the farmer from outside the view gets a flashing red row of its own
+  let nw = null, wd = 1e9;
+  for (const c of cass) {
+    if (c.state !== 'stalk' && c.state !== 'charge' && c.state !== 'windup') continue;
+    const dx = c.pos.x - P.pos.x, dz = c.pos.z - P.pos.z, rx = Math.cos(P.yaw) * dx - Math.sin(P.yaw) * dz, rz = -Math.sin(P.yaw) * dx - Math.cos(P.yaw) * dz;
+    if (Math.abs(Math.atan2(rx, rz)) < 0.75) continue;   // already in front of you
+    const d = Math.hypot(dx, dz); if (d < wd) { wd = d; nw = c; }
+  }
+  navRow('warn', nw && nw.pos);
+  navRow('ball', nb && nb.pos);
+  navRow('boom', nm && nm.pos);
+  navRow('house', STORE_PT);
+  navRow('cass', nc && nc.pos);
+  navRow('dog', dog.pos);
   if (bannerTimer > 0) { bannerTimer -= dt; if (bannerTimer <= 0) $('banner').style.opacity = 0; }
 }
 
+const STORE_PT = { x: HOUSE.x, z: HOUSE.z };
+const navEls = {};
+function navRow(k, pt) {
+  let e = navEls[k];
+  if (!e) { const r = $('nv-' + k); e = navEls[k] = { r, ar: r.querySelector('.ar'), dm: r.querySelector('.dm'), last: '' }; }
+  if (!pt || G.state !== 'play') { if (e.last !== 'off') { e.r.classList.remove('on'); e.last = 'off'; } return; }
+  const dx = pt.x - P.pos.x, dz = pt.z - P.pos.z;
+  const rx = Math.cos(P.yaw) * dx - Math.sin(P.yaw) * dz, rz = -Math.sin(P.yaw) * dx - Math.cos(P.yaw) * dz;
+  const ang = Math.atan2(rx, rz), d = Math.round(Math.hypot(dx, dz));
+  const key = d + ':' + Math.round(ang * 20);
+  if (key === e.last) return;
+  if (e.last === 'off' || !e.last) e.r.classList.add('on');
+  e.last = key; e.dm.textContent = d + ' m'; e.ar.style.transform = `rotate(${ang.toFixed(2)}rad)`;
+}
 // ---------- boomerang logic
-function boomStats(L) { return { R: 24 + 8 * (L - 2), dmg: 1 + Math.floor(L / 2), count: Math.max(1, 7 - L) }; }
+function boomStats(L) { return { R: 24 + 8 * (L - 2), dmg: 1 + Math.floor(L / 2), count: 2 * Math.max(1, 7 - L) }; }
 function grantBoomerangs(L) {
-  for (const b of booms) { b.state = 'pool'; b.g.visible = false; b.glow.visible = false; }
+  for (const b of booms) { b.state = 'pool'; b.g.visible = false; b.glow.visible = false; b.shaft.visible = false; }
   const st = boomStats(L);
   G.boomTier = L; G.boomCarry = st.count;
   lastHeld = -1; hudBalls();
   setTimeout(() => banner('Level ' + L + ': ' + st.count + ' boomerang' + (st.count > 1 ? 's' : ''), `They reach ${st.R} m and hit ${st.dmg}x as hard. Press Q to switch.`, 4), 2800);
 }
+// Which cassowary a boomerang throw goes for: the one closest to the aim line, within reach and
+// within a forgiving cone, so a throw in roughly the right direction steers in for the hit.
+const _bo = new V3(), _bd = new V3(), _bt = new V3();
+function boomReach(k) { return boomStats(G.boomTier || 2).R * (0.6 + 0.4 * k); }
+function boomTarget(O, aim, reach) {
+  _bd.subVectors(aim, O); _bd.y = 0; const al = _bd.length(); if (al < 0.01) return null; _bd.divideScalar(al);
+  let best = null, bestS = 1e9;
+  for (const c of cass) {
+    if (!c.alive || c.state === 'flee' || c.state === 'stunned') continue;
+    _bt.subVectors(c.bodyW, O); _bt.y = 0; const d = _bt.length();
+    if (d < 1.5 || d > reach + 3) continue;
+    const along = _bt.dot(_bd); if (along <= 0) continue;
+    const side = Math.sqrt(Math.max(0, d * d - along * along));
+    const cone = Math.max(2.6, along * 0.26);            // about 15 degrees either side, never less than 2.6 m
+    if (side > cone) continue;
+    const sc = side / cone + d / (reach * 4);
+    if (sc < bestS) { bestS = sc; best = c; }
+  }
+  return best;
+}
+// plan a flight: out on a gentle left curve into the target (or the aim point), then a wide loop
+// to the left and back to wherever the farmer is by then
+function planBoom(b, O, aim, k, tgt) {
+  const st = boomStats(G.boomTier || 2), reach = boomReach(k);
+  b.O.copy(O); b.tgt = tgt;
+  if (tgt) b.A.copy(tgt.bodyW);
+  else { _bd.subVectors(aim, O); const l = _bd.length(); b.A.copy(O).addScaledVector(_bd, Math.min(l, reach) / Math.max(l, 0.01)); if (l > reach || b.A.y < groundAt(b.A.x, b.A.z, 99) + 0.6) b.A.y = Math.max(b.A.y, groundAt(b.A.x, b.A.z, 99) + 1.1); }
+  _bd.subVectors(b.A, O); _bd.y = 0; const d = Math.max(_bd.length(), 2); _bd.divideScalar(d);
+  b.f.copy(_bd); b.r.set(-_bd.z, 0, _bd.x);         // r points to the thrower's left
+  b.dist = d; b.R = reach; b.dmg = st.dmg;
+  b.tA = 0.42; b.D = 0.75 + d / 15 + d / 26;      // out fast, back a little slower
+}
+function bez2(a, c, e, t, out) { const u = 1 - t; return out.set(u * u * a.x + 2 * u * t * c.x + t * t * e.x, u * u * a.y + 2 * u * t * c.y + t * t * e.y, u * u * a.z + 2 * u * t * c.z + t * t * e.z); }
+function bez3(a, c1, c2, e, t, out) { const u = 1 - t; const w0 = u * u * u, w1 = 3 * u * u * t, w2 = 3 * u * t * t, w3 = t * t * t; return out.set(w0 * a.x + w1 * c1.x + w2 * c2.x + w3 * e.x, w0 * a.y + w1 * c1.y + w2 * c2.y + w3 * e.y, w0 * a.z + w1 * c1.z + w2 * c2.z + w3 * e.z); }
+const _bq1 = new V3(), _bq2 = new V3(), _bq3 = new V3(), _home = new V3();
+function boomPath(b, t, out, home) {
+  // keep tracking a live target until the boomerang reaches it
+  if (b.tgt && b.state === 'fly' && t < b.tA && b.tgt.alive && b.tgt.state !== 'flee') b.A.lerp(b.tgt.bodyW, 0.35);
+  const d = b.dist;
+  // control point a little to the right of the straight line, so the flight bends left into the target
+  _bq1.copy(b.O).lerp(b.A, 0.5).addScaledVector(b.r, -0.16 * d); _bq1.y = Math.max(b.O.y, b.A.y) + 0.6 + d * 0.03;
+  if (t <= b.tA) return bez2(b.O, _bq1, b.A, t / b.tA, out);
+  const h = home || _home.set(P.pos.x, P.pos.y + 1.3, P.pos.z);
+  _bq2.subVectors(b.A, _bq1).setY(0).normalize();
+  const c2 = _bq3.copy(b.A).addScaledVector(_bq2, 0.3 * d).addScaledVector(b.r, 0.25 * d); c2.y = b.A.y + 0.8;
+  const c3 = _bq2.copy(h).addScaledVector(b.r, 0.55 * d).addScaledVector(b.f, 0.35 * d); c3.y = h.y + 1;
+  return bez3(b.A, c2, c3, h, (t - b.tA) / (1 - b.tA), out);
+}
 function throwBoom(k) {
   if (G.boomCarry <= 0) return;
-  const st = boomStats(G.boomTier);
   const b = booms.find(x => x.state === 'pool') || makeBoom();
   G.boomCarry--;
-  const aim = aimPoint(st.R);
-  launchFrom(b.O);
-  _f.subVectors(aim, b.O); const fy = _f.y / Math.max(1, _f.length()); _f.y = 0; _f.normalize();
-  b.f.copy(_f); b.r.set(-_f.z, 0, _f.x); // curve to the left, like a right-handed throw
-  b.R = st.R * (0.55 + 0.45 * k); b.W = b.R * 0.32; b.D = 1.1 + b.R / 16; b.t = 0; b.age = 0; b.climb = clamp(fy * b.R * 0.4, -2, 6);
-  b.dmg = st.dmg; b.state = 'fly'; b.g.visible = true; b.pos.copy(b.O); b.prev.copy(b.O);
+  launchFrom(_bo);
+  const aim = aimPoint(boomStats(G.boomTier).R);
+  planBoom(b, _bo, aim, k, boomTarget(_bo, aim, boomReach(k)));
+  b.t = 0; b.age = 0; b.state = 'fly'; b.g.visible = true; b.shaft.visible = false; b.pos.copy(b.O); b.prev.copy(b.O);
   G.throwAnim = 1; sfx.throw(1); tone({ f: 300, f2: 500, type: 'triangle', t: 0.3, g: 0.05 });
   lastHeld = -1; hudBalls();
 }
-function boomPath(b, t, out) {
-  const th = t * TAU;
-  out.copy(b.O).addScaledVector(b.f, b.R * Math.sin(th) * 0.5 + b.R * 0.5 * Math.sin(th * 0.5) * 1.0 * (1 - t) * 0)
-    .addScaledVector(b.f, 0).addScaledVector(b.r, b.W * (1 - Math.cos(th)));
-  out.addScaledVector(b.f, b.R * 0.5 * (1 - Math.cos(th * 0.5)) - b.R * 0.5 * Math.sin(th) * 0 );
-  out.y = b.O.y + Math.sin(Math.PI * t) * (1.2 + b.climb);
-  // on the way back it homes in on wherever you are now
-  const k = sstep(0.45, 1, t);
-  out.x += (P.pos.x - b.O.x) * k; out.z += (P.pos.z - b.O.z) * k; out.y += (P.pos.y + 1.3 - b.O.y) * k;
-  return out;
+// aiming guide: a dotted preview of the flight and a ring on the bird it will go for
+const GUIDE_N = 44;
+const guideGeo = new T.BufferGeometry(); guideGeo.setAttribute('position', new T.Float32BufferAttribute(new Float32Array(GUIDE_N * 3), 3));
+const guideTex = canvasTex(32, 32, (c) => { c.fillStyle = 'rgba(70,30,8,.85)'; c.beginPath(); c.arc(16, 16, 13, 0, TAU); c.fill(); c.fillStyle = '#ffb347'; c.beginPath(); c.arc(16, 16, 9, 0, TAU); c.fill(); c.fillStyle = '#fff0c8'; c.beginPath(); c.arc(13, 13, 3.5, 0, TAU); c.fill(); });
+const guide = new T.Points(guideGeo, new T.PointsMaterial({ size: 13, map: guideTex, transparent: true, depthWrite: false, depthTest: false, opacity: 0.6, sizeAttenuation: false, fog: false, alphaTest: 0.05 }));
+guide.frustumCulled = false; guide.visible = false; guide.renderOrder = 6; scene.add(guide);
+const ringTex = canvasTex(128, 128, (c) => { c.strokeStyle = 'rgba(255,200,110,.95)'; c.lineWidth = 7; c.beginPath(); c.arc(64, 64, 50, 0, TAU); c.stroke(); c.lineWidth = 4; for (let i = 0; i < 4; i++) { const a = i * Math.PI / 2; c.beginPath(); c.moveTo(64 + Math.cos(a) * 36, 64 + Math.sin(a) * 36); c.lineTo(64 + Math.cos(a) * 60, 64 + Math.sin(a) * 60); c.stroke(); } });
+const ring = new T.Sprite(new T.SpriteMaterial({ map: ringTex, transparent: true, depthWrite: false, depthTest: false, fog: false }));
+ring.visible = false; ring.renderOrder = 7; scene.add(ring);
+const ghost = { O: new V3(), A: new V3(), f: new V3(), r: new V3(), tgt: null, state: 'plan' };
+const _gp = new V3(), _gh = new V3();
+function updateBoomGuide() {
+  const on = G.state === 'play' && G.weapon === 'boom' && G.boomCarry > 0 && G.boomTier > 0 && !(G.throwAnim > 0.5);
+  guide.visible = ring.visible = false;
+  if (!on) return;
+  const k = G.charging ? clamp(G.chargeT / 0.85, 0, 1) : 0.6;
+  launchFrom(_gp);
+  const aim = aimPoint(boomStats(G.boomTier).R);
+  const tgt = boomTarget(_gp, aim, boomReach(k));
+  planBoom(ghost, _gp, aim, k, tgt);
+  _gh.set(P.pos.x, P.pos.y + 1.3, P.pos.z);
+  const arr = guideGeo.attributes.position.array;
+  for (let i = 0; i < GUIDE_N; i++) { boomPath(ghost, (i + 1) / GUIDE_N * (tgt ? 1 : 0.9), _gp, _gh); arr[i * 3] = _gp.x; arr[i * 3 + 1] = _gp.y; arr[i * 3 + 2] = _gp.z; }
+  guideGeo.attributes.position.needsUpdate = true;
+  guide.visible = true;
+  guide.material.opacity = G.charging ? 0.9 : 0.45;
+  if (tgt) { ring.visible = true; ring.position.copy(tgt.bodyW); const sc = 1.6 + 0.15 * Math.sin(G.time * 6); ring.scale.set(sc, sc, 1); ring.material.opacity = G.charging ? 1 : 0.7; }
 }
 function dropBoom(b) { b.state = 'loose'; b.age = 0; b.vel.subVectors(b.pos, b.prev).multiplyScalar(30).clampLength(0, 6); }
 function updateBoom(b, dt) {
@@ -766,7 +875,7 @@ function updateBoom(b, dt) {
     for (const c of cass) {
       if (c.state === 'flee' || c.state === 'stunned') continue;
       const hd = b.pos.distanceTo(c.headW), bd = b.pos.distanceTo(c.bodyW);
-      if (hd < 0.4 || bd < 0.8) { b.vel.subVectors(b.pos, b.prev); hitCass(c, { vel: b.vel.clone().multiplyScalar(30) }, hd < 0.4, b.dmg - 1); dropBoom(b); return; }
+      if (hd < 0.5 || bd < 0.95) { b.vel.subVectors(b.pos, b.prev); hitCass(c, { vel: b.vel.clone().multiplyScalar(30) }, hd < 0.4, b.dmg - 1); dropBoom(b); return; }
     }
     const g = groundAt(b.pos.x, b.pos.z, b.pos.y);
     if (b.pos.y < g + 0.15) { dropBoom(b); return; }
@@ -786,11 +895,11 @@ function updateBoom(b, dt) {
     pushOut(b.pos, 0.1, 'bird');
     b.g.position.copy(b.pos);
   }
-  b.glow.visible = b.state === 'rest';
-  if (b.glow.visible) { b.glow.position.set(b.pos.x, b.pos.y + 0.5, b.pos.z); b.glow.material.opacity = 0.6 + 0.3 * Math.sin(G.time * 3); }
+  b.glow.visible = b.state === 'rest' || (b.state === 'loose' && b.age > 1.2); b.shaft.visible = b.state === 'rest';
+  if (b.glow.visible) { b.glow.position.set(b.pos.x, b.pos.y + 0.6, b.pos.z); b.glow.material.opacity = 0.6 + 0.3 * Math.sin(G.time * 3 + b.age); b.shaft.position.copy(b.pos); }
   // pick it up
   if ((b.state === 'rest' || b.state === 'loose') && b.age > 0.4 && Math.hypot(b.pos.x - P.pos.x, b.pos.z - P.pos.z) < 1.7 && G.state === 'play') {
-    b.state = 'pool'; b.g.visible = false; b.glow.visible = false; G.boomCarry++; sfx.pickup(); lastHeld = -1; hudBalls();
+    b.state = 'pool'; b.g.visible = false; b.glow.visible = false; b.shaft.visible = false; G.boomCarry++; sfx.pickup(); lastHeld = -1; hudBalls();
   }
 }
 function switchWeapon(w) {

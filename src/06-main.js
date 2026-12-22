@@ -160,7 +160,7 @@ function clearWorld() {
   for (const c of cass) scene.remove(c.g);
   cass.length = 0;
   for (const b of balls) { b.state = 'pool'; b.m.visible = false; b.glow.visible = false; b.shaft.visible = false; }
-  for (const b of booms) { b.state = 'pool'; b.g.visible = false; b.glow.visible = false; }
+  for (const b of booms) { b.state = 'pool'; b.g.visible = false; b.glow.visible = false; b.shaft.visible = false; }
   lastHeld = -1; hudBalls();
 }
 function newGame() {
@@ -170,7 +170,7 @@ function newGame() {
   $('hscore').textContent = 0; $('hwave').textContent = 1;
   P.pos.set(0, H(0, 8), 8); P.vel.set(0, 0, 0); P.yaw = 0; P.pitch = -0.12; P.roll = 0; P.vy = 0;
   farmer.fall = 0; farmer.yaw = Math.PI; camDist = 3.8;
-  dog.pos.set(-4, 0, 2); dog.state = 'sit'; dog.t = 0; dog.bored = 6; dog.fatigue = 0; dog.prey = null; dog.zzz.visible = false;
+  dog.pos.set(-4, 0, 2); if (Math.hypot(dog.pos.x - P.pos.x, dog.pos.z - P.pos.z) < 4) dog.pos.x -= 4; dog.state = 'sit'; dog.t = 0; dog.bored = 6; dog.fatigue = 0; dog.prey = null; dog.zzz.visible = false;
   $('vig').style.opacity = 0;
   show('start', false); show('over', false); show('pause', false);
   $('hud').classList.add('on');
@@ -226,6 +226,7 @@ function applyQuality(level) {
   if (sun.shadow.mapSize.x !== q.shadow) { sun.shadow.mapSize.set(q.shadow, q.shadow); if (sun.shadow.map) { sun.shadow.map.dispose(); sun.shadow.map = null; } }
   if (relink) scene.traverse(o => { if (o.material) (Array.isArray(o.material) ? o.material : [o.material]).forEach(m => { m.needsUpdate = true; }); });
   const gr = scene.userData.grass; if (gr) gr.count = Math.floor(gr.userData.full * q.grass);
+  SWAY.flutter.value = level === 'low' ? 0 : 1;
   flocks.forEach((fl, i) => fl.birds.forEach(b => { b.visible = level !== 'low' || i < 2; }));
   renderer.setPixelRatio(q.pr); renderer.setSize(innerWidth, innerHeight);
   const nm = level[0].toUpperCase() + level.slice(1);
@@ -260,6 +261,7 @@ function frame() {
 function tick(dt) {
   G.time += dt; U.time.value = G.time;
   updateEnv(dt);
+  updateWildlife(dt);
   const active = G.state === 'play' || G.state === 'dying';
   if (G.state === 'play') {
     updatePlayer(dt);
@@ -291,6 +293,7 @@ function tick(dt) {
   if (G.state !== 'paused') {
     for (const b of balls) if (b.state !== 'pool') updateBall(b, dt);
     for (const b of booms) updateBoom(b, dt);
+    updateBoomGuide();
     for (const c of cass) updateCass(c, dt);
     for (let i = cass.length - 1; i >= 0; i--) if (!cass[i].alive) { scene.remove(cass[i].g); cass.splice(i, 1); }
     for (const s of sheep) updateSheep(s, dt);
@@ -355,7 +358,7 @@ function boot(d) {
   hudBalls();
   frame();
 }
-window.__game = { ENV, planDust, maxBirds, applyQuality, tick, farmer, aimPoint, G, P, balls, booms, grantBoomerangs, switchWeapon, updateWaves, cass, dog, sheep, spawnCass, whistle, startCharge, release, keys, hitCass, newGame, camera, renderer, scene };
+window.__game = { guide, ring, boomTarget, boomStats, wild, pigs, plane, ENV, planDust, maxBirds, applyQuality, tick, farmer, aimPoint, G, P, balls, booms, grantBoomerangs, switchWeapon, updateWaves, cass, dog, sheep, spawnCass, whistle, startCharge, release, keys, hitCass, newGame, camera, renderer, scene };
 window.claude?.hot?.ready ? window.claude.hot.ready(boot) : boot(window.claude?.hot?.data ?? {});
 }
 </script>

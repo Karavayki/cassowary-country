@@ -10,7 +10,10 @@ mkdir -p dist
   echo '</script><script>'
   printf 'const GLB_FARMER = "%s";\n' "$(base64 -w0 assets/farmer.glb)"
   printf 'const GLB_DOG = "%s";\n' "$(base64 -w0 assets/dog.glb)"
+  printf 'const GLB_PROPS = {'
+  for f in assets/props/*.glb; do printf '"%s": "%s", ' "$(basename "$f" .glb)" "$(base64 -w0 "$f")"; done
+  printf '};\n'
   echo '</script><script>'
-  cat src/00-assets.js src/01-world.js src/02-farm.js src/03-creatures.js src/04-farmer.js src/05-gameplay.js src/06-main.js
+  cat src/00-assets.js src/01-world.js src/02-farm.js src/03-creatures.js src/04-farmer.js src/05-gameplay.js src/05b-wildlife.js src/06-main.js
 } > dist/index.html
 echo "Built dist/index.html ($(wc -c < dist/index.html) bytes)"

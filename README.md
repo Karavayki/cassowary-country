@@ -9,7 +9,7 @@ is best; phones and tablets get on-screen controls).
 ![The farmer and Blue in the long dry grass in front of a Queenslander homestead with a striped curved verandah roof, golden-hour light](docs/screenshot.png)
 
 A soft, cel-shaded 3D game written with [three.js](https://threejs.org/). The whole game is one
-static HTML page (the two character models are embedded in it) with no servers or downloads
+static HTML page (the character models and nature props are embedded in it) with no servers or downloads
 beyond three.js itself.
 
 ## How to play
@@ -21,20 +21,34 @@ balls and boomerangs off them to shoo them back into the scrub.
 
 - **Twenty balls in hand.** You can carry at most 20 tennis balls. Every throw stays where it
   lands, so you have to walk over the balls to pick them up again. Loose balls glow faintly in
-  the grass, and an arrow near the crosshair points to the nearest one when you run low.
+  the grass under a pale beam of light.
 - **The house store.** A basket on the homestead verandah holds 300 spare balls for the whole
   game. Walk up to it to top up to 20. Once they're gone they're gone: a new level does not
   refill it.
 - **Boomerangs from level 2.** Each new level gives you a fresh set of boomerangs. Every level's
-  boomerangs fly farther and hit harder than the last, but you get fewer of them (five at
-  level 2, then four, three and so on, down to one). A boomerang curves out and back to you.
-  If it hits a bird or a tree it drops, and you have to go and fetch it.
+  boomerangs fly farther and hit harder than the last, but you get fewer of them (ten at
+  level 2, then eight, six and so on, down to two). With boomerangs in hand, a dotted line shows
+  the flight and a ring marks the bird it will go for. Throw roughly toward a cassowary (within
+  about 15 degrees) and the boomerang bends in and follows it, then loops left and comes back to
+  you. If it hits a bird or a tree it drops under an orange beam, and you have to go and fetch it.
+- **Close hits count more.** The nearer you are to the bird when a ball or boomerang hits it,
+  the more it hurts its pride. Any hit from 3 m or less sends it running.
+- **Where everything is.** A column at the right edge of the screen shows the way and the
+  distance to the nearest loose ball, the nearest dropped boomerang, the house, the nearest
+  cassowary and Blue. A flashing red row warns you when a bird is chasing you from behind.
 - **Blue the sheepdog.** The birds are afraid of Blue and never kick her. Whistle and she comes
-  running, then chases the nearest cassowary off the farm. She has a short attention span and
+  running (stopping a couple of yards short of you), then chases the nearest cassowary off the farm. She has a short attention span and
   wanders off afterwards. Every call tires her a bit more, so she runs slower. When she's tired
   she finds a shady bush or tree for a nap, and she only gets her speed back if you leave her
   undisturbed for a while.
 - **The sheep and the dog are safe.** Cassowaries never harm them. You are another matter.
+- **Rivals.** When two birds close in on you together, one of them sometimes loses heart and
+  walks back twenty-odd metres before it tries again.
+- **Other locals.** Emus graze in small mobs, wallabies hop about and wombats waddle through the
+  bush; all of them keep their distance and none of them is your enemy. About nine pigs sleep
+  around the property and now and then trot off somewhere else. Bump one, or hit it with a ball,
+  a boomerang, Blue or a bird, and it wakes up with an oink. Every minute or two a small bush
+  plane drones across the sky.
 - **The flock grows fast.** A new level starts every minute, with a quick flash of light. The
   most birds on the farm at once grows faster than the levels: 5, 7, 9, 12, 16, 23, 31, then 32.
 - **Dust, dusk and night.** From level 3 a dust storm rolls through for part of each level and
@@ -83,15 +97,18 @@ three.js r128 and two Google Fonts load from public CDNs, so you need to be onli
 | `src/page.html` | Page, menus, HUD and their styles |
 | `vendor/GLTFLoader.js` | three.js r128's glTF loader (MIT) |
 | `assets/farmer.glb`, `assets/dog.glb` | The two rigged, animated character models, embedded as base64 |
-| `src/00-assets.js` | Decodes the two models, then starts the game |
+| `assets/props/*.glb` | Low-poly bushes, boulders, stumps and logs for the far bush, embedded as base64 |
+| `src/00-assets.js` | Decodes the models, then starts the game |
 | `src/01-world.js` | Renderer, cel shading, sky, light, terrain, collision helpers |
 | `src/02-farm.js` | Homestead, shed, tank, windmill, clothesline, paddock fence, gum trees, bush, grass |
 | `src/03-creatures.js` | Tennis balls, sheep, cassowary and Blue models, boomerangs, first-person arm |
 | `src/04-farmer.js` | The farmer: model, clothes, hat, clip blending, throws and the night torch |
 | `src/05-gameplay.js` | Sound, rules, cassowary behaviour, ball and boomerang physics, Blue, levels, HUD |
+| `src/05b-wildlife.js` | Emus, wallabies, wombats, pigs and the bush plane with its engine sound |
 | `src/06-main.js` | Input, player movement, cameras, menus and the main loop |
 
-Everything else is made in code: the farm, the cassowaries and the sheep from simple shapes,
+Everything else is made in code: the farm, the cassowaries, sheep, emus, wallabies, wombats,
+pigs and the plane from simple shapes,
 textures painted on canvases, and all sounds synthesised with the Web Audio API. There are no
 image or audio files.
 
@@ -102,7 +119,8 @@ Some of the techniques:
   warm, and far things fade into a muted golden haze.
 - **Grass that moves.** Tens of thousands of grass tufts are drawn as instances. A vertex shader sways
   them in rolling gusts that you can see crossing the paddocks, and pushes them aside around the
-  farmer, Blue and the nearest cassowaries.
+  farmer, Blue and the nearest cassowaries. The gum trees and bushes lean in the same gusts,
+  bending more the higher up they are, and their leaves flutter.
 - **Camera blinds.** Anything right in front of the camera fades out in thin horizontal lines, so
   a tree trunk never blocks your view of the farmer.
 - **Throws that land on the crosshair.** The game finds where the crosshair meets the ground (or
@@ -122,8 +140,9 @@ Some of the techniques:
   the farmer and stops short of any wall or roof in the way.
 - **Solid bodies.** You bump into Blue, the sheep, the cassowaries, rocks and fallen logs instead
   of walking through them.
-- **Land that rolls.** Near the homestead the ground is almost flat. Further out it rises into
-  ridges, dips into gullies and gets lumpier, with thickets of tall scrub and rock outcrops.
+- **Land that rolls.** Near the homestead the ground is almost flat. Past the sheep paddock it
+  rises into ridges, dips into gullies and gets lumpier the further you go, with thickets of tall
+  scrub, bushes, boulders, stumps, fallen logs and rock outcrops that grow thicker with distance.
   Every bush and outcrop out there keeps a gap of at least two metres from its neighbours, so
   there is always a way through.
 - **Graphics settings.** The start screen has a Graphics button: Auto, High, Medium or Low. Auto
@@ -168,6 +187,9 @@ models, textures or sounds were copied from it; everything here was written from
   npm package, then trimmed (no backpack, fewer clips), resampled and quantized with
   [glTF-Transform](https://gltf-transform.dev/). CC0 asks for no credit; we give it anyway.
   See `assets/README.md`.
+- The bushes, boulders, stumps and logs out in the far bush are low-poly models by Quaternius
+  and Kenney ([kenney.nl](https://www.kenney.nl)), also CC0 1.0, from the same package's
+  `library/lowpoly` folder. See `assets/README.md`.
 - Fonts: [Patrick Hand](https://fonts.google.com/specimen/Patrick+Hand) and
   [Barlow](https://fonts.google.com/specimen/Barlow) (SIL Open Font Licence), from Google Fonts.
 

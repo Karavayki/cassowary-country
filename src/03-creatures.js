@@ -191,26 +191,33 @@ heldBall.position.set(-0.01, 0.06, -0.06); heldBall.renderOrder = 1001; arm.add(
 sleeve.renderOrder = 999;
 arm.position.set(0.3, -0.27, -0.5);
 
+const DOG_GAP = 1.85;   // Blue never comes nearer the farmer than this
 // ---------- boomerangs (from level 2)
 const boomGeo = (() => {
-  const L = [], wood = col('#b5773f'), band = col('#5a2e14');
+  const L = [], wood = col('#5e3518'), band = col('#1e0f07'), ochre = col('#c9772e');
   const sh = new T.Shape();
   // a classic bent boomerang outline, about 45 cm tip to tip
   sh.moveTo(-0.22, -0.02); sh.quadraticCurveTo(-0.12, 0.05, 0, 0.12); sh.quadraticCurveTo(0.12, 0.05, 0.22, -0.02);
   sh.quadraticCurveTo(0.24, -0.05, 0.2, -0.05); sh.quadraticCurveTo(0.1, 0.0, 0, 0.06); sh.quadraticCurveTo(-0.1, 0.0, -0.2, -0.05); sh.quadraticCurveTo(-0.24, -0.05, -0.22, -0.02);
   const g = new T.ExtrudeGeometry(sh, { depth: 0.014, bevelEnabled: true, bevelThickness: 0.006, bevelSize: 0.006, bevelSegments: 2, curveSegments: 10 });
   g.rotateX(-Math.PI / 2); g.translate(0, 0, 0.02);
-  L.push({ g, cv: (x, y, z, t) => (Math.abs(Math.abs(x) - 0.14) < 0.012 ? t.copy(band) : t.copy(wood).multiplyScalar(0.9 + 0.2 * hash(Math.round(x * 60), 1))) });
+  L.push({ g, cv: (x, y, z, t) => (Math.abs(Math.abs(x) - 0.14) < 0.012 ? t.copy(band) : Math.abs(Math.abs(x) - 0.17) < 0.006 ? t.copy(ochre) : t.copy(wood).multiplyScalar(0.85 + 0.25 * hash(Math.round(x * 60), 1))) });
   return merge(L);
 })();
-const boomMat = new T.MeshStandardMaterial({ vertexColors: true, side: T.DoubleSide, emissive: col('#3a1a05'), emissiveIntensity: 0.3 });
+const BOOM_S = 1.7;   // boomerangs are drawn 1.7x their old size so they read well in flight
+const boomMat = new T.MeshStandardMaterial({ vertexColors: true, side: T.DoubleSide, emissive: col('#2a1004'), emissiveIntensity: 0.15 });
+// a warm locator beam over a dropped boomerang, like the ones over dropped balls
+const boomShaftMat = new T.MeshBasicMaterial({ color: col('#ffb24a'), transparent: true, opacity: 0.2, blending: T.AdditiveBlending, depthWrite: false, fog: false });
+const boomShaftGeo = new T.CylinderGeometry(0.04, 0.12, 3.4, 8, 1, true); boomShaftGeo.translate(0, 1.7, 0);
 const booms = [];
 function makeBoom() {
-  const g = new T.Group(); const m = new T.Mesh(boomGeo, boomMat); m.scale.setScalar(1.6); m.castShadow = true; g.add(m); g.visible = false; scene.add(g);
+  const g = new T.Group(); const m = new T.Mesh(boomGeo, boomMat); m.scale.setScalar(1.6 * BOOM_S); m.castShadow = true; g.add(m); g.visible = false; scene.add(g);
+  const shaft = new T.Mesh(boomShaftGeo, boomShaftMat); shaft.visible = false; shaft.renderOrder = 4; scene.add(shaft);
   const glow = new T.Sprite(new T.SpriteMaterial({ map: glowTex, color: 0xffa040, transparent: true, depthWrite: false, blending: T.AdditiveBlending, sizeAttenuation: false, fog: false }));
-  glow.scale.set(0.032, 0.032, 1); glow.visible = false; scene.add(glow);
-  const b = { g, m, glow, state: 'pool', t: 0, D: 1, R: 20, W: 6, O: new V3(), f: new V3(), r: new V3(), pos: new V3(), prev: new V3(), vel: new V3(), age: 0, side: 1 };
+  glow.scale.set(0.04, 0.04, 1); glow.visible = false; glow.renderOrder = 5; scene.add(glow);
+  const b = { g, m, glow, shaft, tgt: null, A: new V3(), C1: new V3(), state: 'pool', t: 0, D: 1, R: 20, W: 6, O: new V3(), f: new V3(), r: new V3(), pos: new V3(), prev: new V3(), vel: new V3(), age: 0, side: 1 };
   booms.push(b); return b;
 }
 const heldBoom = vm(new T.Mesh(boomGeo, new T.MeshStandardMaterial({ vertexColors: true, side: T.DoubleSide })));
+heldBoom.scale.setScalar(BOOM_S * 0.8);
 heldBoom.renderOrder = 1001; heldBoom.rotation.set(1.2, 0.3, -0.4); heldBoom.position.set(-0.02, 0.06, -0.08); heldBoom.visible = false; arm.add(heldBoom);

@@ -85,16 +85,24 @@ await sim(0.2);
 s = await state();
 check(s.fatigue > 0.15 && (s.dog === 'come' || s.dog === 'chase'), 'whistle calls Blue and tires her');
 
+// Blue comes when called but stops about two yards short, and a sleeping pig wakes when bumped
+const blue = await p.evaluate(() => { const w = window.__game; for (const c of w.cass) { c.state = 'flee'; c.alive = false; }
+  w.dog.pos.set(12, 0, 8); w.dog.state = 'come'; let m = 99; for (let i = 0; i < 150; i++) { w.tick(1 / 30); m = Math.min(m, Math.hypot(w.dog.pos.x - w.P.pos.x, w.dog.pos.z - w.P.pos.z)); } return m; });
+check(blue >= 1.8, 'Blue keeps about two yards from the farmer (' + blue.toFixed(2) + ' m)');
+const pig = await p.evaluate(() => { const w = window.__game; const pg = w.pigs[0]; pg.state = 'sleep'; pg.oinkT = 0; const keep = w.P.pos.clone();
+  w.P.pos.set(pg.pos.x + 0.6, pg.pos.y, pg.pos.z); w.tick(1 / 30); const st = pg.state; w.P.pos.copy(keep); w.tick(1 / 30); return w.pigs.length + ' ' + st; });
+check(/^[1-9]0? (graze|move)$/.test(pig), 'a sleeping pig wakes when the farmer bumps it (' + pig + ')');
+
 // level 2 brings boomerangs
 await p.evaluate(() => { const w = window.__game; w.G.levelT = 61; w.updateWaves(0.01); w.switchWeapon('boom'); w.P.pitch = -0.05; });
 s = await state();
-check(s.lvl === 2 && s.tier === 2 && s.boom === 5, 'level 2 gives five boomerangs');
+check(s.lvl === 2 && s.tier === 2 && s.boom === 10, 'level 2 gives ten boomerangs');
 await p.evaluate(() => { const w = window.__game; w.startCharge(); w.G.chargeT = 0.8; w.release(); });
 await sim(0.4);
 await shot('03-boomerang');
 await sim(5);
 const bm = await p.evaluate(() => { const w = window.__game; return w.G.boomCarry + w.booms.filter(b => b.state === 'rest' || b.state === 'loose').length; });
-check(bm === 5, 'the boomerang comes back or lands where it can be fetched');
+check(bm === 10, 'the boomerang comes back or lands where it can be fetched');
 
 // one kick ends the run
 await p.evaluate(() => { const w = window.__game; w.dog.pos.set(150, 0, 150); w.dog.state = 'sleep'; w.spawnCass(); const c = w.cass[w.cass.length - 1]; c.pos.set(w.P.pos.x, 0, w.P.pos.z - 3); c.state = 'charge'; c.ag = 1; c.hp = 9; c.yaw = 0; });

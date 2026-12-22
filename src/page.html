@@ -42,8 +42,17 @@ h1,h2,.num{font-family:var(--hand);font-weight:400;letter-spacing:-.02em}
 #dogarrow{display:inline-block;transition:transform .1s}
 #xh{position:absolute;left:50%;top:50%;width:64px;height:64px;margin:-32px 0 0 -32px}
 #xh circle{fill:none}
-#ballhint{position:absolute;left:50%;top:50%;width:0;height:0}
-#ballhint div{position:absolute;left:-40px;top:-13px;width:80px;text-align:center;font-size:13px;font-weight:700;color:var(--ball)}
+#nav{position:absolute;right:max(10px,env(safe-area-inset-right));top:50%;transform:translateY(-50%);display:flex;flex-direction:column;gap:5px;align-items:flex-end}
+#nav .nr{display:none;align-items:center;gap:7px;padding:3px 9px 3px 7px;border-radius:5px;background:rgba(60,42,28,.38);font-size:14px;line-height:1.1;font-weight:700;white-space:nowrap}
+#nav .nr.on{display:flex}
+#nav .rd{background:#ff2a1a;animation:blink .45s steps(2,start) infinite;box-shadow:0 0 6px 2px rgba(255,40,20,.8)}
+#nv-warn{color:#ffd0c4;background:rgba(120,20,10,.55)!important}
+@keyframes blink{to{visibility:hidden}}
+#nav .ar{display:inline-block;width:14px;text-align:center;font-size:12px}
+#nav .dm{min-width:44px;text-align:right;font-variant-numeric:tabular-nums}
+#nav .lb{font-weight:600;opacity:.92;min-width:76px}
+#nav .dt{display:inline-block;width:9px;height:9px;border-radius:50%;box-shadow:0 0 0 1.5px rgba(60,40,20,.6)}
+@media(max-width:600px){#nav{top:auto;bottom:150px}#nav .lb{min-width:0}#nav .nr{font-size:12px}}
 #threats{position:absolute;inset:0}
 #threats i{position:absolute;width:0;height:0;border-left:14px solid transparent;border-right:14px solid transparent;border-bottom:26px solid var(--red);margin:-13px 0 0 -14px;filter:drop-shadow(0 0 6px rgba(255,60,20,.8))}
 #banner{position:absolute;left:0;right:0;top:22%;text-align:center;opacity:0;transition:opacity .4s}
@@ -117,7 +126,14 @@ h1,h2,.num{font-family:var(--hand);font-weight:400;letter-spacing:-.02em}
     <circle cx="32" cy="32" r="12" stroke="rgba(255,255,255,.35)" stroke-width="2"/>
     <circle id="charge" cx="32" cy="32" r="12" stroke="#d9f23f" stroke-width="4" stroke-dasharray="0 76" transform="rotate(-90 32 32)" stroke-linecap="round"/>
   </svg>
-  <div id="ballhint"><div id="bhl"></div></div>
+  <div id="nav">
+    <div class="nr" id="nv-warn"><span class="ar">▲</span><span class="dm"></span><span class="dt rd"></span><span class="lb">chasing you</span></div>
+    <div class="nr" id="nv-ball"><span class="ar">▲</span><span class="dm"></span><span class="dt" style="background:#d9f23f"></span><span class="lb">ball</span></div>
+    <div class="nr" id="nv-boom"><span class="ar">▲</span><span class="dm"></span><span class="dt" style="background:#ff9a3a"></span><span class="lb">boomerang</span></div>
+    <div class="nr" id="nv-house"><span class="ar">▲</span><span class="dm"></span><span class="dt" style="background:#c8322a"></span><span class="lb">house</span></div>
+    <div class="nr" id="nv-cass"><span class="ar">▲</span><span class="dm"></span><span class="dt" style="background:#2b4fb0"></span><span class="lb">cassowary</span></div>
+    <div class="nr" id="nv-dog"><span class="ar">▲</span><span class="dm"></span><span class="dt" style="background:#9aa6b8"></span><span class="lb">Blue</span></div>
+  </div>
   <div id="banner"><h2 id="bt"></h2><p id="bs"></p></div>
   <div id="toasts"></div>
   <div id="ballbox"><div id="bwrap" class="wb sel"><div id="bcount" class="num">20<small> / 20</small></div><div id="pips"></div><div id="store">300 spares at the house</div></div>
@@ -137,7 +153,7 @@ h1,h2,.num{font-family:var(--hand);font-weight:400;letter-spacing:-.02em}
   <div class="card">
     <h1>Cassowary Country</h1>
     <p>Cassowaries keep pushing out of the bush onto your little sheep run, more of them every minute. They spread themselves out across the farm, and whichever birds end up nearest you get crankier until one charges. They leave the sheep and the dog alone. You're another matter: one kick and it's over.</p>
-    <p>You carry twenty tennis balls. Every throw stays where it lands, so go and fetch them. The basket on the house verandah holds about 300 spares, and once they're gone they're gone. From level 2 you also get boomerangs: each level's lot flies farther and hits harder, but there are fewer of them.</p>
+    <p>You carry twenty tennis balls. Every throw stays where it lands, so go and fetch them. The basket on the house verandah holds about 300 spares, and once they're gone they're gone. From level 2 you also get boomerangs: each level's lot flies farther and hits harder, but there are fewer of them. Close throws hit harder, and any hit from 3 m or less sends a bird running.</p>
     <p>Blue, your Australian Shepherd, scares the birds off and they never touch her. Whistle and she comes, but each call tires her. Leave her to nap in the shade and she gets her speed back.</p>
     <div class="keys">
       <kbd>Mouse</kbd><span>look</span>

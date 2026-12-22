@@ -39,7 +39,7 @@ const farmer = (() => {
   const heldMat = ballMat.clone(); heldMat.blinds = false;   // never faded by the near-camera lines
   const hBall = new T.Mesh(ballGeo, heldMat); hBall.castShadow = true;
   const hBoom = new T.Mesh(boomGeo, new T.MeshStandardMaterial({ vertexColors: true, side: T.DoubleSide, noBlinds: true }));
-  hBoom.scale.setScalar(1.5); hBoom.rotation.set(Math.PI / 2, 0, 0.3); hBoom.castShadow = true;
+  hBoom.scale.setScalar(1.5 * 1.25); hBoom.rotation.set(Math.PI / 2, 0, 0.3); hBoom.castShadow = true;
   const handR = ride(B.WristR, new T.Group(), 0, 0, 0);
   // the ball sits in the palm, between the wrist and the middle knuckles, not round the wrist
   const palmW = new V3(), knW = new V3(), iW = new V3(), pW = new V3(), hipW = new V3();
