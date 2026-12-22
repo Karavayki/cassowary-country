@@ -88,11 +88,19 @@ function updatePlayer(dt) {
   if (keys.Space) P.jumpBuf = 0.15; else P.jumpBuf = Math.max(0, (P.jumpBuf || 0) - dt);
   P.pos.x += P.vel.x * dt; P.pos.z += P.vel.z * dt;
   pushOut(P.pos, 0.35, 'player');
+  // you can't walk through Blue, the sheep or a cassowary either
+  const bodies = [[dog.pos, 0.42]];
+  for (const sp of sheep) bodies.push([sp.pos, 0.55]);
+  for (const c of cass) if (c.state !== 'flee') bodies.push([c.pos, 0.5]);
+  for (const [bp, br] of bodies) {
+    const dx = P.pos.x - bp.x, dz = P.pos.z - bp.z, rr2 = br + 0.35, d = Math.hypot(dx, dz);
+    if (d < rr2 && d > 1e-4) { P.pos.x = bp.x + dx / d * rr2; P.pos.z = bp.z + dz / d * rr2; }
+  }
   const r = Math.hypot(P.pos.x, P.pos.z); if (r > 175) { P.pos.x *= 175 / r; P.pos.z *= 175 / r; }
   const g = H(P.pos.x, P.pos.z);
   if (P.jumpBuf > 0 && (P.ground || P.coyote > 0) && P.vy <= 0) { P.vy = 5.4; P.ground = false; P.coyote = 0; P.jumpBuf = 0; }
   P.vy -= 15 * dt; P.pos.y += P.vy * dt;
-  if (P.pos.y <= g || (P.ground && P.vy <= 0 && P.pos.y - g < 0.3)) { P.pos.y = g; P.vy = 0; P.ground = true; } else P.ground = false;
+  if (P.pos.y <= g || (P.ground && P.vy <= 0 && P.pos.y - g < 0.3)) { if (!P.ground && P.vy < -2.5) farmer.land = clamp(-P.vy / 8, 0.3, 1); P.pos.y = g; P.vy = 0; P.ground = true; } else P.ground = false;
   const hs = Math.hypot(P.vel.x, P.vel.z);
   if (P.ground) P.bob += hs * dt * 1.7;
   if (G.charging) G.chargeT += dt;

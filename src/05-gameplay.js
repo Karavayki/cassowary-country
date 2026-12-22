@@ -254,6 +254,7 @@ function updateCass(c, dt) {
   for (const o of cass) if (o !== c) { const ox = c.pos.x - o.pos.x, oz = c.pos.z - o.pos.z, dd = Math.hypot(ox, oz); if (dd < 1.2 && dd > 0.01) { c.pos.x += ox / dd * (1.2 - dd) * 0.5; c.pos.z += oz / dd * (1.2 - dd) * 0.5; } }
   // they step around sheep and Blue, never into them
   for (const s of sheep) { const ox = c.pos.x - s.pos.x, oz = c.pos.z - s.pos.z, dd = Math.hypot(ox, oz); if (dd < 1.3 && dd > 0.01) { c.pos.x += ox / dd * (1.3 - dd); c.pos.z += oz / dd * (1.3 - dd); } }
+  { const dx = c.pos.x - P.pos.x, dz = c.pos.z - P.pos.z, dd = Math.hypot(dx, dz); if (dd < 0.85 && dd > 1e-4 && c.state !== 'flee') { c.pos.x = P.pos.x + dx / dd * 0.85; c.pos.z = P.pos.z + dz / dd * 0.85; } }
   c.pos.y = H(c.pos.x, c.pos.z);
   c.boomT -= dt; if (c.boomT < 0) { c.boomT = rr(6, 14); if (c.state !== 'flee') sfx.boom(c.pos.x, c.pos.z); }
   // aggression meter above the head
@@ -451,6 +452,7 @@ function updateSheep(s, dt) {
   s.pos.x = clamp(s.pos.x + Math.sin(s.yaw) * s.speed * dt, PADDOCK.x0 + 0.8, PADDOCK.x1 - 0.8);
   s.pos.z = clamp(s.pos.z + Math.cos(s.yaw) * s.speed * dt, PADDOCK.z0 + 0.8, PADDOCK.z1 - 0.8);
   for (const o of sheep) if (o !== s) { const ox = s.pos.x - o.pos.x, oz = s.pos.z - o.pos.z, d = Math.hypot(ox, oz); if (d < 1.1 && d > 0.01) { s.pos.x += ox / d * (1.1 - d) * 0.5; s.pos.z += oz / d * (1.1 - d) * 0.5; } }
+  { const dx = s.pos.x - P.pos.x, dz = s.pos.z - P.pos.z, dd = Math.hypot(dx, dz); if (dd < 0.9 && dd > 1e-4) { s.pos.x = P.pos.x + dx / dd * 0.9; s.pos.z = P.pos.z + dz / dd * 0.9; } }
   s.phase += dt * s.speed * 6;
   s.legs.forEach((l, i) => l.rotation.x = Math.sin(s.phase + (i % 2 ? Math.PI : 0) + (i > 1 ? Math.PI : 0)) * 0.5 * Math.min(1, s.speed));
   s.head.rotation.x = lerp(s.head.rotation.x, s.graze > 0 ? 0.9 : 0, Math.min(1, dt * 3));
@@ -555,17 +557,24 @@ function updateDog(dt) {
   d.vel = lerp(d.vel, want, Math.min(1, dt * 4));
   d.pos.x += Math.sin(d.yaw) * d.vel * dt; d.pos.z += Math.cos(d.yaw) * d.vel * dt;
   pushOut(d.pos, 0.35, 'dog');
+  for (const sp of sheep) { const dx = d.pos.x - sp.pos.x, dz = d.pos.z - sp.pos.z, dd = Math.hypot(dx, dz); if (dd < 0.9 && dd > 1e-4) { d.pos.x = sp.pos.x + dx / dd * 0.9; d.pos.z = sp.pos.z + dz / dd * 0.9; } }
+  { const dx = d.pos.x - P.pos.x, dz = d.pos.z - P.pos.z, dd = Math.hypot(dx, dz); if (dd < 0.75 && dd > 1e-4) { d.pos.x = P.pos.x + dx / dd * 0.75; d.pos.z = P.pos.z + dz / dd * 0.75; } }
   const r = Math.hypot(d.pos.x, d.pos.z); if (r > 170) { d.pos.x *= 170 / r; d.pos.z *= 170 / r; dogWanderTarget(); }
   // animation
   d.phase += dt * (3 + d.vel * 1.6);
   const run = clamp(d.vel / 6, 0, 1), walk = clamp(d.vel / 1.6, 0, 1);
   const lying = d.state === 'sleep', sitting = d.state === 'sit';
+  // trot: diagonal pairs move together; joints fold while a paw is in the air
   d.legs.forEach((l, i) => {
-    const front = i < 2;
-    let a = Math.sin(d.phase + (i % 2 ? 0.6 : 0) + (front ? 0 : Math.PI)) * (0.35 * walk + 0.55 * run);
-    if (lying) a = front ? -1.45 : 1.45;
-    if (sitting && !front) a = -1.2;
-    l.rotation.x = lerp(l.rotation.x, a, Math.min(1, dt * 10));
+    const p = d.phase + ((i === 0 || i === 3) ? 0 : Math.PI);
+    const s = Math.sin(p), lift = Math.max(0, Math.cos(p)) * Math.min(1, walk + run);
+    const amp = 0.32 * walk + 0.5 * run;
+    let u = l.base[0] - s * amp, lo = l.front ? l.base[1] + lift * 1.15 : l.base[1] - lift * 0.75;
+    if (lying) { u = l.front ? -1.45 : -0.9; lo = l.front ? 0.05 : 2.3; }
+    else if (sitting) { u = l.front ? 0.05 : -1.25; lo = l.front ? 0 : 2.35; }
+    l.up.rotation.x = lerp(l.up.rotation.x, u, Math.min(1, dt * 12));
+    l.low.rotation.x = lerp(l.low.rotation.x, lo, Math.min(1, dt * 12));
+    l.paw.rotation.x = -(l.up.rotation.x + l.low.rotation.x) * (lying ? 0.3 : 1);
   });
   const yb = lying ? -0.36 : sitting ? -0.12 : Math.abs(Math.sin(d.phase)) * 0.05 * run;
   d.g.position.set(d.pos.x, H(d.pos.x, d.pos.z) + yb, d.pos.z);

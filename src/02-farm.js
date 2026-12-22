@@ -350,7 +350,7 @@ addWind(leafMat, 0.008, 4.0, 'leaf', false);
     const s = rr(0.2, 1.3) * (rnd() < 0.1 ? 1.8 : 1);
     rm.setMatrixAt(i, M4(new V3(x, H(x, z) + s * 0.15, z), new T.Quaternion().setFromEuler(new T.Euler(rr(0, 3), rr(0, 3), rr(0, 3))), new V3(s, s * rr(0.5, 0.8), s * rr(0.8, 1.2))));
     rm.setColorAt(i, pick(rcols));
-    if (s > 0.6) circles.push({ x, z, r: s * 0.85, h: s * 0.8 });
+    if (s > 0.22) circles.push({ x, z, r: s * 0.8, h: s * 0.8 });
   });
   rm.castShadow = rm.receiveShadow = true; scene.add(rm);
   // termite mounds
@@ -368,7 +368,10 @@ addWind(leafMat, 0.008, 4.0, 'leaf', false);
   tries = 0;
   while (lp.length < 26 && tries < 4000) { tries++; const a = rnd() * TAU, r = 40 + rnd() * 140, x = Math.cos(a) * r, z = Math.sin(a) * r; if (farmClear(x, z, 3) || blocked(x, z, 2)) continue; lp.push([x, z]); }
   const lm = new T.InstancedMesh(lg, new T.MeshStandardMaterial({ color: col('#9a8c7a'), roughness: 1, flatShading: true }), lp.length);
-  lp.forEach(([x, z], i) => { const ya = rr(0, TAU); lm.setMatrixAt(i, M4(new V3(x, H(x, z) + 0.2, z), new T.Quaternion().setFromEuler(new T.Euler(Math.PI / 2, 0, ya, 'YXZ')))); });
+  lp.forEach(([x, z], i) => {
+    const ya = rr(0, TAU); lm.setMatrixAt(i, M4(new V3(x, H(x, z) + 0.2, z), new T.Quaternion().setFromEuler(new T.Euler(Math.PI / 2, 0, ya, 'YXZ'))));
+    for (const o of [-1.5, -0.5, 0.5, 1.5]) circles.push({ x: x - Math.sin(ya) * o, z: z + Math.cos(ya) * o, r: 0.3, h: 0.5 }); // the log lies along (-sin, cos)
+  });
   lm.castShadow = true; scene.add(lm);
 }
 // grass: soft curved blades that sway in rolling gusts and part around anything walking through

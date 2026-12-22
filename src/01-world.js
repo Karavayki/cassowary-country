@@ -58,9 +58,15 @@ function fbm(x, z, o = 4) { let s = 0, a = 0.5, f = 1; for (let i = 0; i < o; i+
 function H(x, z) {
   const r = Math.hypot(x, z);
   const f = sstep(32, 85, r);
+  // the yard and paddock stay gentle; past them the bush rolls into rises, ridges and gullies
+  const far = sstep(50, 130, r);
+  const ridge = 1 - Math.abs(2 * fbm(x * 0.017 + 31, z * 0.017 - 17, 4) - 1);
+  const gully = sstep(0.62, 0.8, fbm(x * 0.012 - 50, z * 0.012 + 22, 3));
   return f * (fbm(x * 0.011 + 7.3, z * 0.011 - 2.1) - 0.45) * 18
+    + far * (ridge * ridge * 11 - 3.5 - gully * 5)
+    + sstep(38, 70, r) * (fbm(x * 0.045 - 5, z * 0.045 + 9, 3) - 0.5) * 4
     + sstep(150, 260, r) * 16
-    + (fbm(x * 0.09, z * 0.09, 2) - 0.5) * (0.25 + 0.4 * f);
+    + (fbm(x * 0.09, z * 0.09, 2) - 0.5) * (0.25 + 0.4 * f + 0.6 * far);
 }
 const _n = new V3();
 function normalAt(x, z) { const e = 0.3; _n.set(H(x - e, z) - H(x + e, z), 2 * e, H(x, z - e) - H(x, z + e)).normalize(); return _n; }

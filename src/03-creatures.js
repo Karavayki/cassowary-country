@@ -199,13 +199,21 @@ const dog = (() => {
   const e2 = new T.Mesh(new T.SphereGeometry(0.022, 8, 6), eyeBrown); e2.position.set(0.06, 0.03, 0.1); head.add(e2);
   const tongue = new T.Mesh(new T.BoxGeometry(0.04, 0.01, 0.07), std('#d8607a')); tongue.position.set(0, -0.1, 0.19); tongue.rotation.x = 0.6; head.add(tongue);
   const legs = [];
-  for (const [lx, lz] of [[-0.11, 0.28], [0.11, 0.28], [-0.11, -0.26], [0.11, -0.26]]) {
-    const lg = new T.Group(); lg.position.set(lx, 0.45, lz); g.add(lg);
-    const l = new T.Mesh(new T.CylinderGeometry(0.045, 0.035, 0.45, 6), dogMat); l.position.y = -0.22; l.castShadow = true; lg.add(l);
-    // leg colours: copper with white paw via a small paw sphere
-    const paw = new T.Mesh(new T.SphereGeometry(0.045, 6, 4), std('#f2ede4')); paw.position.set(0, -0.44, 0.02); paw.scale.set(1, 0.6, 1.3); lg.add(paw);
-    l.material = std('#a85c2a', { roughness: 0.9 });
-    legs.push(lg);
+  // two-part legs with real joints: elbow and wrist in front, stifle and hock behind, round paws
+  const legMerle = std('#7f8893', { roughness: 0.9 }), legCopper = std('#a85c2a', { roughness: 0.9 }), pawWhite = std('#f2ede4');
+  for (const [lx, lz, front] of [[-0.11, 0.27, true], [0.11, 0.27, true], [-0.11, -0.25, false], [0.11, -0.25, false]]) {
+    const up = new T.Group(); up.position.set(lx, 0.47, lz); g.add(up);
+    const uLen = front ? 0.22 : 0.25, lLen = front ? 0.22 : 0.24;
+    const ug = new T.Mesh(new T.CylinderGeometry(front ? 0.05 : 0.065, 0.038, uLen, 8), legMerle); ug.position.y = -uLen / 2; ug.castShadow = true; up.add(ug);
+    const low = new T.Group(); low.position.y = -uLen; up.add(low);
+    const jt = new T.Mesh(new T.SphereGeometry(0.039, 8, 6), legCopper); low.add(jt);
+    const lg = new T.Mesh(new T.CylinderGeometry(0.036, 0.03, lLen, 8), legCopper); lg.position.y = -lLen / 2; lg.castShadow = true; low.add(lg);
+    const paw = new T.Group(); paw.position.y = -lLen; low.add(paw);
+    const pm = new T.Mesh(new T.SphereGeometry(0.045, 10, 8), pawWhite); pm.scale.set(0.95, 0.55, 1.35); pm.position.set(0, -0.005, 0.022); pm.castShadow = true; paw.add(pm);
+    for (const tx of [-0.022, 0, 0.022]) { const t = new T.Mesh(new T.SphereGeometry(0.017, 6, 5), pawWhite); t.position.set(tx, -0.008, 0.07); paw.add(t); }
+    const base = front ? [0, 0] : [0.38, -0.62];
+    up.rotation.x = base[0]; low.rotation.x = base[1];
+    legs.push({ up, low, paw, front, base });
   }
   const zzz = new T.Sprite(new T.SpriteMaterial({ map: zzzTex, transparent: true, depthWrite: false })); zzz.scale.setScalar(0.5); zzz.position.set(0, 1.1, 0.3); zzz.visible = false; g.add(zzz);
   scene.add(g);

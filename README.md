@@ -6,7 +6,7 @@ balls, a few boomerangs and Blue, your Australian Shepherd. One kick and it's ov
 **Play it at https://karavayki.github.io/cassowary-country/** (desktop with mouse and keyboard
 is best; phones and tablets get on-screen controls).
 
-![The farmer in the long dry grass, two cassowaries near the homestead and windmill, golden-hour light](docs/screenshot.png)
+![The farmer walking through long dry grass toward the homestead, Blue beside him and two cassowaries ahead, golden-hour light](docs/screenshot.png)
 
 A soft, cel-shaded 3D game written with [three.js](https://threejs.org/). The whole game is one
 static HTML page with no build tools, servers or downloads beyond three.js itself.
@@ -96,6 +96,17 @@ Some of the techniques:
   a tree trunk never blocks your view of the farmer.
 - **Throws that land on the crosshair.** The game finds where the crosshair meets the ground (or
   a cassowary) and solves a simple ballistic arc from the farmer's hand to that point.
+- **A farmer with real joints.** The farmer is one skinned mesh on a small skeleton (hips, spine,
+  chest, neck, head, and thigh, shin, foot, upper arm, forearm and hand on each side), built from
+  lathed and tubed shapes in code. The walk cycle bends the knee through each swing, lands heel
+  first and rolls onto the toe, with hip sway, a counter-twist in the shoulders and swinging arms.
+  It blends into a run, an air pose, a landing dip and an idle breathing pose.
+- **Blue trots.** Her legs have two joints and round white paws, and she moves her legs in
+  diagonal pairs like a real trotting dog.
+- **Solid bodies.** You bump into Blue, the sheep, the cassowaries, rocks and fallen logs instead
+  of walking through them.
+- **Land that rolls.** Near the homestead the ground is almost flat. Further out it rises into
+  ridges, dips into gullies and gets lumpier, so the far paddocks feel like open bush.
 - **Even spacing.** Each cassowary is pushed away from the others and gently pulled into the
   farm. With few birds they stay far apart near the edge; as more arrive they are squeezed
   closer to you, and closeness is what makes them angry.
