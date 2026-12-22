@@ -521,30 +521,6 @@ addSway(leafMat, 'tree', 0.0022, 0.4, 0.05);
     }
   });
 }
-// shrubs: dark bush and silvery saltbush
-{
-  const g1 = jitter(new T.IcosahedronGeometry(1, 1), 0.6, 3);
-  const cols = ['#4f5c37', '#5d6b42', '#8f9a7e', '#a2a88c', '#6b6f3e'].map(col);
-  const pos = [];
-  let tries = 0;
-  const N = MOBILE ? 380 : 600;
-  while (pos.length < N && tries < 20000) {
-    tries++;
-    const a = rnd() * TAU, r = 22 + Math.pow(rnd(), 0.9) * 170;
-    const x = Math.cos(a) * r, z = Math.sin(a) * r;
-    if (farmClear(x, z, 0.5) || blocked(x, z, 1)) continue;
-    pos.push([x, z]);
-  }
-  const scrubMat = new T.MeshLambertMaterial({ flatShading: true }); addSway(scrubMat, 'scrub', 0.022, 1.0, 0.03);
-  const im = new T.InstancedMesh(g1, scrubMat, pos.length);
-  pos.forEach(([x, z], i) => {
-    const s = rr(0.5, 1.4);
-    im.setMatrixAt(i, M4(new V3(x, H(x, z) + s * 0.35, z), new T.Quaternion().setFromEuler(new T.Euler(0, rr(0, TAU), 0)), new V3(s * rr(1, 1.6), s * rr(0.6, 0.9), s * rr(1, 1.6))));
-    im.setColorAt(i, pick(cols));
-    if (s > 1.0) { circles.push({ x, z, r: s * 0.9, h: s * 1.2 }); if (Math.hypot(x, z) < 110) shadeSpots.push({ x, z: z + s * 1.3, kind: 'bush' }); }
-  });
-  im.castShadow = true; im.receiveShadow = true; scene.add(im);
-}
 // grass trees (Xanthorrhoea)
 {
   const L = [];
@@ -571,33 +547,12 @@ addSway(leafMat, 'tree', 0.0022, 0.4, 0.05);
   pos.forEach(([x, z], i) => { const s = rr(0.7, 1.3); im.setMatrixAt(i, M4(new V3(x, H(x, z), z), new T.Quaternion().setFromEuler(new T.Euler(0, rr(0, TAU), 0)), new V3(s, s, s))); circles.push({ x, z, r: 0.3 * s, h: 2 }); });
   im.castShadow = true; scene.add(im);
 }
-// out in the far bush: tall scrub and rock outcrops, placed so there is always a clear way between them
+// out in the far bush: rock outcrops, placed so there is always a clear way between them
 function roomy(x, z, r, gap) {
   for (let i = 0; i < circles.length; i++) { const c = circles[i]; const dx = x - c.x, dz = z - c.z, m = c.r + r + gap; if (dx * dx + dz * dz < m * m) return false; }
   return true;
 }
 {
-  const g1 = jitter(new T.IcosahedronGeometry(1, 1), 0.5, 13);
-  const cols = ['#45522f', '#56633b', '#6b7148', '#7d8a6a', '#3f4a2c'].map(col);
-  const pos = [];
-  let tries = 0;
-  const N = MOBILE ? 200 : 340;
-  while (pos.length < N && tries < 30000) {
-    tries++;
-    const a = rnd() * TAU, r = 58 + Math.pow(rnd(), 0.8) * 130, x = Math.cos(a) * r, z = Math.sin(a) * r;
-    if (fbm(x * 0.03 + 40, z * 0.03 - 12, 2) < 0.42) continue;   // in thickets, with open ground between
-    const s = rr(0.9, 1.7);
-    if (farmClear(x, z, 2) || blocked(x, z, 2) || !roomy(x, z, s, 2.4)) continue;
-    pos.push([x, z, s]); circles.push({ x, z, r: s * 0.85, h: s * 2.2 });
-    if (rnd() < 0.3) shadeSpots.push({ x, z: z + s * 1.4, kind: 'bush' });
-  }
-  const scrubMat = new T.MeshLambertMaterial({ flatShading: true }); addSway(scrubMat, 'scrub', 0.022, 1.0, 0.03);
-  const im = new T.InstancedMesh(g1, scrubMat, pos.length);
-  pos.forEach(([x, z, s], i) => {
-    im.setMatrixAt(i, M4(new V3(x, H(x, z) + s * 0.9, z), new T.Quaternion().setFromEuler(new T.Euler(0, rr(0, TAU), 0)), new V3(s * rr(0.9, 1.2), s * rr(1.1, 1.5), s * rr(0.9, 1.2))));
-    im.setColorAt(i, pick(cols));
-  });
-  im.castShadow = true; im.receiveShadow = true; scene.add(im);
   // rock outcrops: a big boulder with a few smaller ones leaning on it
   const rg = jitter(new T.DodecahedronGeometry(1, 0), 0.35, 21);
   const rcols = ['#8a7563', '#9c8166', '#6d5f53', '#a98a6c'].map(col);

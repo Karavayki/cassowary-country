@@ -39,7 +39,7 @@ balls and boomerangs off them to shoo them back into the scrub.
 - **Blue the sheepdog.** The birds are afraid of Blue and never kick her. Whistle and she comes
   running (stopping a couple of yards short of you), then chases the nearest cassowary off the farm. She has a short attention span and
   wanders off afterwards. Every call tires her a bit more, so she runs slower. When she's tired
-  she finds a shady bush or tree for a nap, and she only gets her speed back if you leave her
+  she finds a shady tree for a nap, and she only gets her speed back if you leave her
   undisturbed for a while.
 - **The sheep and the dog are safe.** Cassowaries never harm them. You are another matter.
 - **Rivals.** When two birds close in on you together, one of them sometimes loses heart and
@@ -119,7 +119,7 @@ Some of the techniques:
   warm, and far things fade into a muted golden haze.
 - **Grass that moves.** Tens of thousands of grass tufts are drawn as instances. A vertex shader sways
   them in rolling gusts that you can see crossing the paddocks, and pushes them aside around the
-  farmer, Blue and the nearest cassowaries. The gum trees and scrub lean in the same gusts,
+  farmer, Blue and the nearest cassowaries. The gum trees lean in the same gusts,
   bending more the higher up they are, and their leaves flutter.
 - **Camera blinds.** Anything right in front of the camera fades out in thin horizontal lines, so
   a tree trunk never blocks your view of the farmer.
@@ -141,9 +141,9 @@ Some of the techniques:
 - **Solid bodies.** You bump into Blue, the sheep, the cassowaries, rocks and fallen logs instead
   of walking through them.
 - **Land that rolls.** Near the homestead the ground is almost flat. Past the sheep paddock it
-  rises into ridges, dips into gullies and gets lumpier the further you go, with thickets of tall
-  scrub, boulders, stumps, fallen logs and rock outcrops that grow thicker with distance.
-  Every bush and outcrop out there keeps a gap of at least two metres from its neighbours, so
+  rises into ridges, dips into gullies and gets lumpier the further you go, with boulders, stumps,
+  fallen logs and rock outcrops that grow thicker with distance.
+  Every outcrop, boulder and log out there keeps a gap of at least two metres from its neighbours, so
   there is always a way through.
 - **Graphics settings.** The start screen has a Graphics button: Auto, High, Medium or Low. Auto
   guesses from the graphics chip and drops a level if frames stay slow. Low draws at about 60%
