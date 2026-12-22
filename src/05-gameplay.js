@@ -808,19 +808,21 @@ function grantBoomerangs(L) {
 const _bo = new V3(), _bd = new V3(), _bt = new V3();
 function boomReach(k) { return boomStats(G.boomTier || 2).R * (0.6 + 0.4 * k); }
 function boomTarget(O, aim, reach) {
-  _bd.subVectors(aim, O); _bd.y = 0; const al = _bd.length(); if (al < 0.01) return null; _bd.divideScalar(al);
-  let best = null, bestS = 1e9;
+  _bd.subVectors(aim, O); _bd.y = 0; const al = _bd.length(); boomTarget.p = 0; if (al < 0.01) return null; _bd.divideScalar(al);
+  let best = null, bestP = 0;
   for (const c of cass) {
     if (!c.alive || c.state === 'flee' || c.state === 'stunned') continue;
     _bt.subVectors(c.bodyW, O); _bt.y = 0; const d = _bt.length();
-    if (d < 1.5 || d > reach + 3) continue;
+    if (d < 1.5 || d > reach * 1.2) continue;
     const along = _bt.dot(_bd); if (along <= 0) continue;
     const side = Math.sqrt(Math.max(0, d * d - along * along));
-    const cone = Math.max(2.6, along * 0.26);            // about 15 degrees either side, never less than 2.6 m
-    if (side > cone) continue;
-    const sc = side / cone + d / (reach * 4);
-    if (sc < bestS) { bestS = sc; best = c; }
+    // how likely the boomerang is to find this bird: sure when the crosshair is right on it and it's
+    // well within reach, falling off as the aim drifts wide (to about 9 degrees) or the bird gets far
+    const q = side / Math.max(1.6, along * 0.16);
+    const pr = (1 - sstep(0.45, 1.6, q)) * (1 - sstep(0.8, 1.15, along / reach));
+    if (pr > bestP) { bestP = pr; best = c; }
   }
+  boomTarget.p = bestP;
   return best;
 }
 // plan a flight: out on a gentle left curve into the target (or the aim point), then a wide loop
@@ -857,7 +859,8 @@ function throwBoom(k) {
   G.boomCarry--;
   launchFrom(_bo);
   const aim = aimPoint(boomStats(G.boomTier).R);
-  planBoom(b, _bo, aim, k, boomTarget(_bo, aim, boomReach(k)));
+  const tg = boomTarget(_bo, aim, boomReach(k));
+  planBoom(b, _bo, aim, k, tg && rnd() < boomTarget.p ? tg : null);
   b.t = 0; b.age = 0; b.state = 'fly'; b.g.visible = true; b.shaft.visible = false; b.pos.copy(b.O); b.prev.copy(b.O);
   G.throwAnim = 1; sfx.throw(1); tone({ f: 300, f2: 500, type: 'triangle', t: 0.3, g: 0.05 });
   lastHeld = -1; hudBalls();
@@ -873,22 +876,30 @@ const ring = new T.Sprite(new T.SpriteMaterial({ map: ringTex, transparent: true
 ring.visible = false; ring.renderOrder = 7; scene.add(ring);
 const ghost = { O: new V3(), A: new V3(), f: new V3(), r: new V3(), tgt: null, state: 'plan' };
 const _gp = new V3(), _gh = new V3();
-function updateBoomGuide() {
+let guideA = 0, guideTgt = null, guideDt = 1 / 60;
+function updateBoomGuide(dt) {
+  guideDt = dt || 1 / 60;
   const on = G.state === 'play' && G.weapon === 'boom' && G.boomCarry > 0 && G.boomTier > 0 && !(G.throwAnim > 0.5);
   guide.visible = ring.visible = false;
-  if (!on) return;
+  if (!on) { guideA = 0; guideTgt = null; return; }
   const k = G.charging ? clamp(G.chargeT / 0.85, 0, 1) : 0.6;
   launchFrom(_gp);
   const aim = aimPoint(boomStats(G.boomTier).R);
-  const tgt = boomTarget(_gp, aim, boomReach(k));
+  const tg = boomTarget(_gp, aim, boomReach(k)), sure = tg && boomTarget.p > 0.85;
+  // the flight line shows only for a near-sure hit, and drifts in and out slowly rather than popping
+  guideA = clamp(guideA + (sure ? 1 : -1) * guideDt * 1.4, 0, 1);
+  if (sure) guideTgt = tg; else if (guideA <= 0) guideTgt = null;
+  const tgt = guideTgt;
+  if (!tgt || guideA <= 0) return;
   planBoom(ghost, _gp, aim, k, tgt);
   _gh.set(P.pos.x, P.pos.y + 1.3, P.pos.z);
   const arr = guideGeo.attributes.position.array;
   for (let i = 0; i < GUIDE_N; i++) { boomPath(ghost, (i + 1) / GUIDE_N * (tgt ? 1 : 0.9), _gp, _gh); arr[i * 3] = _gp.x; arr[i * 3 + 1] = _gp.y; arr[i * 3 + 2] = _gp.z; }
   guideGeo.attributes.position.needsUpdate = true;
+  const ease = guideA * guideA * (3 - 2 * guideA);
   guide.visible = true;
-  guide.material.opacity = G.charging ? 0.9 : 0.45;
-  if (tgt) { ring.visible = true; ring.position.copy(tgt.bodyW); const sc = 1.6 + 0.15 * Math.sin(G.time * 6); ring.scale.set(sc, sc, 1); ring.material.opacity = G.charging ? 1 : 0.7; }
+  guide.material.opacity = (G.charging ? 0.9 : 0.5) * ease;
+  ring.visible = true; ring.position.copy(tgt.bodyW); const sc = 1.6 + 0.15 * Math.sin(G.time * 6); ring.scale.set(sc, sc, 1); ring.material.opacity = (G.charging ? 1 : 0.75) * ease;
 }
 function dropBoom(b) { b.state = 'loose'; b.age = 0; b.vel.subVectors(b.pos, b.prev).multiplyScalar(30).clampLength(0, 6); }
 function updateBoom(b, dt) {

@@ -28,16 +28,21 @@ const EM = {
   plume: std('#ffffff', { vertexColors: true, roughness: 0.9, flatShading: true }),
   neck: std('#6f7f98', { roughness: 0.6 }), neckFeather: std('#3f3830', { roughness: 0.9, flatShading: true }),
   head: std('#3a332c', { roughness: 0.8 }), beak: std('#2a2420', { roughness: 0.6 }), eye: std('#6a3a14', { roughness: 0.2 }),
-  leg: std('#77705f', { roughness: 0.85, flatShading: true }), thigh: std('#5d5144', { roughness: 0.9, flatShading: true }),
+  leg: std('#77705f', { roughness: 0.85, flatShading: true }), toes: std('#ffffff', { vertexColors: true, roughness: 0.85, flatShading: true }), neckTop: std('#ffffff', { vertexColors: true, roughness: 0.9, flatShading: true }), thigh: std('#5d5144', { roughness: 0.9, flatShading: true }),
 };
+// the upper neck with its tuft of dark feathers, and each foot's three toes, as one mesh apiece
+const emuNeckGeo = (() => { const L = [], c = col('#3f3830');
+  L.push({ g: new T.CylinderGeometry(0.045, 0.05, 0.36, 9), m: M4(new V3(0, 0.66, 0)), c });
+  for (let i = 0; i < 10; i++) { const a = i / 10 * TAU; L.push({ g: new T.ConeGeometry(0.022, 0.12, 4), m: M4(new V3(Math.cos(a) * 0.05, 0.55 + (i % 3) * 0.1, Math.sin(a) * 0.05), new T.Quaternion().setFromEuler(new T.Euler(Math.PI, 0, Math.cos(a) * 0.4))), c }); }
+  return merge(L); })();
+const emuToesGeo = (() => { const c = col('#77705f'); return merge([-0.4, 0, 0.4].map(a => ({ g: new T.BoxGeometry(0.03, 0.025, 0.17), m: M4(new V3(Math.sin(a) * 0.08, 0, Math.cos(a) * 0.08), new T.Quaternion().setFromEuler(new T.Euler(0, a, 0))), c }))); })();
 function makeEmu(x, z) {
   const g = new T.Group();
   const bp = new T.Group(); bp.position.y = 1.0; g.add(bp);
   const body = new T.Mesh(emuPlumeGeo, EM.plume); body.castShadow = true; bp.add(body);
   const neck = new T.Group(); neck.position.set(0, 0.16, 0.34); neck.rotation.x = 0.25; bp.add(neck);
   const n1 = new T.Mesh(new T.CylinderGeometry(0.05, 0.09, 0.5, 9), EM.neck); n1.position.y = 0.25; n1.castShadow = true; neck.add(n1);
-  const n2 = new T.Mesh(new T.CylinderGeometry(0.045, 0.05, 0.36, 9), EM.neckFeather); n2.position.y = 0.66; neck.add(n2);
-  for (let i = 0; i < 10; i++) { const t = new T.Mesh(new T.ConeGeometry(0.022, 0.12, 4), EM.neckFeather); const a = i / 10 * TAU; t.position.set(Math.cos(a) * 0.05, 0.55 + (i % 3) * 0.1, Math.sin(a) * 0.05); t.rotation.set(Math.PI, 0, Math.cos(a) * 0.4); neck.add(t); }
+  const n2 = new T.Mesh(emuNeckGeo, EM.neckTop); neck.add(n2);
   const head = new T.Group(); head.position.y = 0.86; head.rotation.x = -0.35; neck.add(head);
   const skull = new T.Mesh(new T.SphereGeometry(0.07, 10, 8), EM.head); skull.scale.set(0.95, 0.95, 1.25); head.add(skull);
   const beak = new T.Mesh(new T.ConeGeometry(0.03, 0.12, 6), EM.beak); beak.scale.set(1.3, 1, 0.55); beak.rotation.x = Math.PI / 2; beak.position.set(0, -0.012, 0.12); head.add(beak);
@@ -49,7 +54,7 @@ function makeEmu(x, z) {
     const knee = new T.Group(); knee.position.y = -0.34; hip.add(knee);
     const sh = new T.Mesh(new T.CylinderGeometry(0.04, 0.034, 0.56, 6), EM.leg); sh.position.y = -0.28; sh.castShadow = true; knee.add(sh);
     const foot = new T.Group(); foot.position.y = -0.56; knee.add(foot);
-    for (const a of [-0.4, 0, 0.4]) { const toe = new T.Mesh(new T.BoxGeometry(0.03, 0.025, 0.17), EM.leg); toe.position.set(Math.sin(a) * 0.08, 0, Math.cos(a) * 0.08); toe.rotation.y = a; foot.add(toe); }
+    foot.add(new T.Mesh(emuToesGeo, EM.toes));
     legs.push({ hip, knee, foot });
   }
   scene.add(g);
@@ -195,11 +200,21 @@ function animPig(a, dt) {
   a.g.position.copy(a.pos); a.g.rotation.y = a.yaw;
 }
 
-// mobs placed out past the paddocks
+// mobs placed out past the paddocks: one of each kind (two wombats) within sight of the verandah,
+// just beyond the sheep paddock, the rest scattered through the bush
+function nearHouse(rMin, rMax) {
+  for (let i = 0; i < 80; i++) {
+    const a = rr(-0.9, 1.6), r = rr(rMin, rMax), x = HOUSE.x + Math.sin(a) * r, z = HOUSE.z + Math.cos(a) * r;   // the side the verandah faces
+    if (!farmClear(x, z, 5) && !blocked(x, z, 2)) return new V3(x, 0, z);
+  }
+  return wildSpot(45, 70);
+}
+const LOW_WILD = typeof MOBILE !== 'undefined' && MOBILE;
 {
-  for (let m = 0; m < 3; m++) { const c = wildSpot(60, 140); const n = Math.floor(rr(3, 6)); for (let i = 0; i < n; i++) { const e = makeEmu(c.x + rr(-6, 6), c.z + rr(-6, 6)); e.home = c; wild.push(e); } }
-  for (let m = 0; m < 4; m++) { const c = wildSpot(55, 130); const n = Math.floor(rr(2, 5)); for (let i = 0; i < n; i++) { const w = makeWallaby(c.x + rr(-5, 5), c.z + rr(-5, 5)); w.home = c; wild.push(w); } }
-  for (let m = 0; m < 4; m++) { const c = wildSpot(50, 120); const w = makeWombat(c.x, c.z); w.home = c; wild.push(w); }
+  const emuMobs = LOW_WILD ? 3 : 5, wallabyMobs = LOW_WILD ? 4 : 8, wombats = LOW_WILD ? 5 : 8;
+  for (let m = 0; m < emuMobs; m++) { const c = m === 0 ? nearHouse(38, 58) : wildSpot(55, 140); const n = Math.floor(rr(3, 6)); for (let i = 0; i < n; i++) { const e = makeEmu(c.x + rr(-6, 6), c.z + rr(-6, 6)); e.home = c; wild.push(e); } }
+  for (let m = 0; m < wallabyMobs; m++) { const c = m === 0 ? nearHouse(34, 52) : wildSpot(50, 135); const n = Math.floor(rr(2, 5)); for (let i = 0; i < n; i++) { const w = makeWallaby(c.x + rr(-5, 5), c.z + rr(-5, 5)); w.home = c; wild.push(w); } }
+  for (let m = 0; m < wombats; m++) { const c = m < 2 ? nearHouse(30, 55) : wildSpot(45, 125); const w = makeWombat(c.x, c.z); w.home = c; wild.push(w); }
 }
 function wildTarget(a, range) { const h = a.home; for (let i = 0; i < 8; i++) { const x = h.x + rr(-range, range), z = h.z + rr(-range, range); if (!blocked(x, z, 1) && !farmClear(x, z, 3)) { a.tgt.set(x, 0, z); return; } } a.tgt.set(h.x, 0, h.z); }
 function updateWildlife(dt) {
@@ -231,9 +246,10 @@ function updateWildlife(dt) {
     } else {
       const d = Math.hypot(a.tgt.x - a.pos.x, a.tgt.z - a.pos.z);
       if (a.state === 'graze' || a.state === 'alert') {
-        if (a.t > (a.kind === 'wombat' ? 6 : 4) + rr(0, 0.02) * 400) { wildTarget(a, a.kind === 'wombat' ? 10 : 14); a.state = 'move'; a.t = 0; }
+        const owl = a.kind === 'wombat' ? ENV.dusk * 0.5 + ENV.night : 0;   // wombats come out more as the light goes
+        if (a.t > (a.kind === 'wombat' ? 5 - 3 * owl : 4) + rr(0, 0.02) * 400) { wildTarget(a, a.kind === 'wombat' ? 16 + 14 * owl : 14); a.state = 'move'; a.t = 0; }
       } else if (d < 0.8) { a.state = rnd() < 0.3 ? 'alert' : 'graze'; a.t = 0; }
-      if (a.state === 'move') want = a.kind === 'emu' ? 1.3 : a.kind === 'wallaby' ? 2.6 : 0.8;
+      if (a.state === 'move') want = a.kind === 'emu' ? 1.3 : a.kind === 'wallaby' ? 2.6 : 0.8 + 0.5 * (ENV.dusk * 0.5 + ENV.night);
     }
     a.speed = lerp(a.speed, want, Math.min(1, dt * (a.kind === 'wallaby' ? 2.5 : 3)));
     if (a.speed > 0.05) {
@@ -245,6 +261,9 @@ function updateWildlife(dt) {
       pushOut(a.pos, a.kind === 'wombat' ? 0.4 : 0.35, 'bird');
       const r = Math.hypot(a.pos.x, a.pos.z); if (r > 175) { a.pos.x *= 175 / r; a.pos.z *= 175 / r; }
     }
+    // far-off animals are not drawn (nearer still on Low graphics), so more of them cost little
+    a.g.visible = dP < (qLevel === 'low' ? 55 : qLevel === 'medium' ? 75 : 95);
+    if (!a.g.visible) { a.g.position.copy(a.pos); continue; }
     if (a.kind === 'emu') animEmu(a, dt); else if (a.kind === 'wallaby') animWallaby(a, dt); else animWombat(a, dt);
   }
   pigBumps(dt);
@@ -330,7 +349,7 @@ const plane = (() => {
   const navL = lm(0xff3020), navR = lm(0x30ff60), strobe = lm(0xffffff);
   navL.position.set(5.45, 0.62, 0.7); navR.position.set(-5.45, 0.62, 0.7); strobe.position.set(0, 1.3, -3.3); g.add(navL, navR, strobe);
   g.scale.setScalar(1.0); g.visible = false; scene.add(g);
-  return { g, prop, navL, navR, strobe, on: false, wait: rr(25, 45), pos: new V3(), dir: new V3(), speed: 38, audio: null };
+  return { g, prop, navL, navR, strobe, on: false, wait: rr(50, 90), pos: new V3(), dir: new V3(), speed: 38, audio: null };
 })();
 function updatePlane(dt) {
   const p = plane;
@@ -352,7 +371,7 @@ function updatePlane(dt) {
   const blink = (G.time % 1.2) < 0.08;
   p.strobe.visible = blink; p.navL.visible = p.navR.visible = ENV.night + ENV.dusk > 0.2;
   planeSoundUpdate();
-  if (p.pos.dot(p.dir) > 540) { p.on = false; p.g.visible = false; p.wait = rr(55, 100); planeSoundStop(); }
+  if (p.pos.dot(p.dir) > 540) { p.on = false; p.g.visible = false; p.wait = rr(110, 200); planeSoundStop(); }
 }
 // engine drone: two detuned saws through a low-pass, with a propeller beat; louder and higher as it comes
 // toward you, lower as it goes away

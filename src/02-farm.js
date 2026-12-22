@@ -574,59 +574,6 @@ function roomy(x, z, r, gap) {
   });
   rm.castShadow = rm.receiveShadow = true; scene.add(rm);
 }
-// CC0 model props (boulders, stumps and logs) through the far bush, thicker the further out
-{
-  const tint = { grass: ['#4a5733', '#56633b', '#66703f', '#7a8466'], dirt: ['#8a7563', '#9c8166', '#a3876b', '#7a6656'], leafsGreen: ['#5b6b3f'], woodBark: ['#6e5236', '#7d6040'] };
-  const greens = ['#4f5e36', '#5d6a3c', '#6a7444', '#46532f'];
-  const toGeo = (gltf, salt, green) => {
-    const pos = [], cl = [], c = new T.Color(); gltf.scene.updateMatrixWorld(true);
-    gltf.scene.traverse(o => {
-      if (!o.isMesh) return;
-      let g = o.geometry.clone(); g.applyMatrix4(o.matrixWorld); if (g.index) g = g.toNonIndexed();
-      const name = o.material.name, list = green && !/wood|bark|trunk/i.test(name) ? greens : (tint[name] || ['#8a7563']);
-      c.set(list[salt % list.length]).convertSRGBToLinear();
-      const P = g.attributes.position;
-      for (let i = 0; i < P.count; i++) { pos.push(P.getX(i), P.getY(i), P.getZ(i)); cl.push(c.r, c.g, c.b); }
-    });
-    const geo = new T.BufferGeometry(); geo.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); geo.setAttribute('color', new T.Float32BufferAttribute(cl, 3));
-    geo.computeBoundingBox(); const b = geo.boundingBox, sz = new V3(); b.getSize(sz);
-    const k = 1 / Math.max(sz.x, sz.y, sz.z); geo.translate(-(b.min.x + b.max.x) / 2, -b.min.y, -(b.min.z + b.max.z) / 2); geo.scale(k, k, k);
-    geo.computeVertexNormals(); geo.computeBoundingBox(); return geo;
-  };
-  const kinds = [
-    { n: 'rock_large', N: 110, size: [1.8, 3.8], gap: 2.6, sink: 0.12 },
-    { n: 'rock_tall', N: 60, size: [2.2, 4.2], gap: 2.6, sink: 0.1 },
-    { n: 'stump', N: 50, size: [0.7, 1.2], gap: 2.0, sink: 0.05 },
-    { n: 'log', N: 50, size: [2.6, 4.2], gap: 2.2, sink: 0.08 },
-  ];
-  for (const kd of kinds) {
-    const gl = ASSETS.props[kd.n]; if (!gl) continue;
-    for (let variant = 0; variant < 2; variant++) {
-      const geo = toGeo(gl, variant + (kd.green ? 2 * (kd.n === 'bush') : 0), kd.green), ext = geo.boundingBox.getSize(new V3());
-      const list = [];
-      let tries = 0;
-      while (list.length < kd.N / 2 && tries < 20000) {
-        tries++;
-        const a = rnd() * TAU, r = 55 + Math.pow(rnd(), 0.7) * 150, x = Math.cos(a) * r, z = Math.sin(a) * r;
-        if (rnd() > 0.25 + 0.75 * sstep(55, 170, r)) continue;            // thicker further from the house
-        const sz = rr(kd.size[0], kd.size[1]), ya = rr(0, TAU);
-        const rad = Math.max(ext.x, ext.z) * sz * (kd.n === 'log' ? 0.18 : 0.42);
-        if (farmClear(x, z, 3) || blocked(x, z, 2) || !roomy(x, z, kd.n === 'log' ? sz * 0.5 : rad, kd.gap)) continue;
-        list.push([x, z, sz, ya]);
-        if (kd.n === 'log') {   // a log is long and thin: three small colliders along it
-          const lx = ext.x >= ext.z ? Math.cos(ya) : Math.sin(ya), lz = ext.x >= ext.z ? -Math.sin(ya) : Math.cos(ya);
-          for (const t of [-0.35, 0, 0.35]) circles.push({ x: x + lx * t * sz, z: z + lz * t * sz, r: Math.min(ext.x, ext.z) * sz * 0.5 + 0.05, h: 1 });
-        } else circles.push({ x, z, r: rad, h: ext.y * sz });
-        if (kd.n === 'bush_large' && rnd() < 0.3) shadeSpots.push({ x, z: z + rad + 0.6, kind: 'bush' });
-      }
-      if (!list.length) continue;
-      const pm = new T.MeshLambertMaterial({ vertexColors: true, flatShading: true }); if (kd.green) addSway(pm, 'bush', 0.06, 0, 0.012);
-      const im = new T.InstancedMesh(geo, pm, list.length);
-      list.forEach(([x, z, sz, ya], i) => im.setMatrixAt(i, M4(new V3(x, H(x, z) - kd.sink * sz, z), new T.Quaternion().setFromEuler(new T.Euler(0, ya, 0)), new V3(sz, sz * rr(0.85, 1.15), sz))));
-      im.castShadow = true; im.receiveShadow = true; scene.add(im);
-    }
-  }
-}
 // rocks, termite mounds and fallen logs
 {
   const rg = jitter(new T.DodecahedronGeometry(1, 1), 0.45, 7);
@@ -732,11 +679,13 @@ const flocks = [];
   const bodyG = new T.SphereGeometry(0.16, 6, 4), wingG = new T.PlaneGeometry(0.7, 0.28); wingG.translate(0.35, 0, 0);
   // six flocks of eight, some skimming low over the paddocks (Low graphics shows two of them)
   for (let f = 0; f < 6; f++) {
-    const a = rr(0, TAU), low = f % 2 === 1, d = low ? rr(15, 60) : rr(20, 110), cx = Math.cos(a) * d, cz = Math.sin(a) * d - 20;
-    const fl = { c: new V3(cx, Math.max(0, H(cx, cz)) + (low ? rr(14, 22) : rr(28, 44)), cz), r: rr(22, 42), sp: rr(0.18, 0.3) * (f % 3 ? -1 : 1), birds: [] };
+    // the low flocks loop wide round the homestead itself, skimming the ground just above the gum trees,
+    // so they sweep past the house and paddocks every half minute or so
+    const a = rr(0, TAU), low = f % 2 === 1, d = low ? rr(0, 18) : rr(20, 110), cx = Math.cos(a) * d, cz = Math.sin(a) * d - (low ? 8 : 20);
+    const fl = { low, hAbove: low ? rr(11, 16) : 0, c: new V3(cx, Math.max(0, H(cx, cz)) + (low ? 12 : rr(28, 44)), cz), r: low ? rr(28, 46) : rr(22, 42), sp: (low ? rr(0.17, 0.24) : rr(0.18, 0.3)) * (f % 3 ? -1 : 1), birds: [] };
     for (let i = 0; i < 8; i++) {
       const g = new T.Group();
-      const body = new T.Mesh(bodyG, pink); body.scale.set(1, 0.8, 2.2); g.add(body);
+      const body = new T.Mesh(bodyG, pink); body.scale.set(1, 0.8, 2.2); g.add(body); if (f % 2 === 1) g.scale.setScalar(1.35);
       const wl = new T.Mesh(wingG, grey); wl.rotation.x = -Math.PI / 2; const wr = wl.clone(); wr.scale.x = -1;
       const pl = new T.Group(); pl.add(wl); const pr = new T.Group(); pr.add(wr); g.add(pl, pr);
       grey.side = T.DoubleSide;

@@ -9,7 +9,7 @@ is best; phones and tablets get on-screen controls).
 ![The farmer and Blue in the long dry grass in front of a Queenslander homestead with a striped curved verandah roof, golden-hour light](docs/screenshot.png)
 
 A soft, cel-shaded 3D game written with [three.js](https://threejs.org/). The whole game is one
-static HTML page (the character models and a few rock and log models are embedded in it) with no servers or downloads
+static HTML page (the two character models are embedded in it) with no servers or downloads
 beyond three.js itself.
 
 ## How to play
@@ -27,9 +27,10 @@ balls and boomerangs off them to shoo them back into the scrub.
   refill it.
 - **Boomerangs from level 2.** Each new level gives you a fresh set of boomerangs. Every level's
   boomerangs fly farther and hit harder than the last, but you get fewer of them (ten at
-  level 2, then eight, six and so on, down to two). With boomerangs in hand, a dotted line shows
-  the flight and a ring marks the bird it will go for. Throw roughly toward a cassowary (within
-  about 15 degrees) and the boomerang bends in and follows it, then loops left and comes back to
+  level 2, then eight, six and so on, down to two). A boomerang thrown close to a cassowary bends in
+  toward it, more surely the nearer the crosshair is to the bird and the closer the bird is; aim
+  wide or at the edge of its reach and it may sail past. When a hit is all but certain, a dotted
+  line of the flight and a ring on the bird fade gently in. Then it loops left and comes back to
   you. If it hits a bird or a tree it drops under an orange beam, and you have to go and fetch it.
 - **Close hits count more.** The nearer you are to the bird when a ball or boomerang hits it,
   the more it hurts its pride. Any hit from 3 m or less sends it running.
@@ -49,9 +50,11 @@ balls and boomerangs off them to shoo them back into the scrub.
 - **Rivals.** When two birds close in on you together, one of them sometimes loses heart and
   walks back twenty-odd metres before it tries again.
 - **Other locals.** Emus graze in small mobs, wallabies hop about and wombats waddle through the
-  bush; all of them keep their distance and none of them is your enemy. About nine pigs sleep
+  bush, more of them as dusk falls; some of each are in sight of the verandah, just past the
+  sheep paddock. They keep their distance and none of them is your enemy. Galahs wheel over the
+  bush, and a few flocks skim low over the homestead and paddocks. About nine pigs sleep
   around the property and now and then trot off somewhere else. Bump one, or hit it with a ball,
-  a boomerang, Blue or a bird, and it wakes up with an oink. Every minute or two a small bush
+  a boomerang, Blue or a bird, and it wakes up with an oink. Every few minutes a small bush
   plane drones across the sky.
 - **The flock grows fast.** A new level starts every minute, with a quick flash of light. The
   most birds on the farm at once grows faster than the levels: 5, 7, 9, 12, 16, 23, 31, then 32.
@@ -101,7 +104,6 @@ three.js r128 and two Google Fonts load from public CDNs, so you need to be onli
 | `src/page.html` | Page, menus, HUD and their styles |
 | `vendor/GLTFLoader.js` | three.js r128's glTF loader (MIT) |
 | `assets/farmer.glb`, `assets/dog.glb` | The two rigged, animated character models, embedded as base64 |
-| `assets/props/*.glb` | Low-poly boulders, stumps and logs for the far bush, embedded as base64 |
 | `src/00-assets.js` | Decodes the models, then starts the game |
 | `src/01-world.js` | Renderer, cel shading, sky, light, terrain, collision helpers |
 | `src/02-farm.js` | Homestead, shed, tank, windmill, clothesline, paddock fence, gum trees, bush, grass |
@@ -145,8 +147,8 @@ Some of the techniques:
 - **Solid bodies.** You bump into Blue, the sheep, the cassowaries, rocks and fallen logs instead
   of walking through them.
 - **Land that rolls.** Near the homestead the ground is almost flat. Past the sheep paddock it
-  rises into ridges, dips into gullies and gets lumpier the further you go, with boulders, stumps,
-  fallen logs and rock outcrops that grow thicker with distance.
+  rises into ridges, dips into gullies and gets lumpier the further you go, with boulders, fallen
+  logs, termite mounds and rock outcrops.
   Every outcrop, boulder and log out there keeps a gap of at least two metres from its neighbours, so
   there is always a way through.
 - **Graphics settings.** The start screen has a Graphics button: Auto, High, Medium or Low. Auto
@@ -191,9 +193,6 @@ models, textures or sounds were copied from it; everything here was written from
   npm package, then trimmed (no backpack, fewer clips), resampled and quantized with
   [glTF-Transform](https://gltf-transform.dev/). CC0 asks for no credit; we give it anyway.
   See `assets/README.md`.
-- The boulders, stumps and logs out in the far bush are low-poly models by Quaternius
-  and Kenney ([kenney.nl](https://www.kenney.nl)), also CC0 1.0, from the same package's
-  `library/lowpoly` folder. See `assets/README.md`.
 - Fonts: [Patrick Hand](https://fonts.google.com/specimen/Patrick+Hand) and
   [Barlow](https://fonts.google.com/specimen/Barlow) (SIL Open Font Licence), from Google Fonts.
 

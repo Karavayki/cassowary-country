@@ -227,7 +227,7 @@ function applyQuality(level) {
   if (relink) scene.traverse(o => { if (o.material) (Array.isArray(o.material) ? o.material : [o.material]).forEach(m => { m.needsUpdate = true; }); });
   const gr = scene.userData.grass; if (gr) gr.count = Math.floor(gr.userData.full * q.grass);
   SWAY.flutter.value = level === 'low' ? 0 : 1;
-  flocks.forEach((fl, i) => fl.birds.forEach(b => { b.visible = level !== 'low' || i < 2; }));
+  flocks.forEach((fl, i) => fl.birds.forEach(b => { b.visible = level !== 'low' || i < 2 || i === 3; }));
   renderer.setPixelRatio(q.pr); renderer.setSize(innerWidth, innerHeight);
   const nm = level[0].toUpperCase() + level.slice(1);
   $('quality').textContent = qMode === 'auto' ? 'Auto: ' + nm : nm;
@@ -293,7 +293,7 @@ function tick(dt) {
   if (G.state !== 'paused') {
     for (const b of balls) if (b.state !== 'pool') updateBall(b, dt);
     for (const b of booms) updateBoom(b, dt);
-    updateBoomGuide();
+    updateBoomGuide(dt);
     for (const c of cass) updateCass(c, dt);
     for (let i = cass.length - 1; i >= 0; i--) if (!cass[i].alive) { scene.remove(cass[i].g); cass.splice(i, 1); }
     for (const s of sheep) updateSheep(s, dt);
@@ -303,7 +303,10 @@ function tick(dt) {
     if (scene.userData.whirly) scene.userData.whirly.rotation.y += dt * (2 + Math.sin(G.time * 0.4));
     for (const fl of flocks) fl.birds.forEach((b, i) => {
       const a = G.time * fl.sp + i * 0.25, u = b.userData;
-      b.position.set(fl.c.x + Math.cos(a) * fl.r + u.off.x, fl.c.y + u.off.y + Math.sin(G.time + i) * 0.6, fl.c.z + Math.sin(a) * fl.r + u.off.z);
+      const bx = fl.c.x + Math.cos(a) * fl.r + u.off.x, bz = fl.c.z + Math.sin(a) * fl.r + u.off.z;
+      // low flocks follow the lie of the land, so they keep skimming just over the trees
+      const by = fl.low ? Math.max(0, H(bx, bz)) + fl.hAbove + u.off.y * 0.5 + Math.sin(G.time * 0.7 + i) * 1.2 : fl.c.y + u.off.y + Math.sin(G.time + i) * 0.6;
+      b.position.set(bx, by, bz);
       b.rotation.y = -a + (fl.sp > 0 ? 0 : Math.PI);
       const fp = Math.sin(G.time * 11 + u.o) * 0.6; u.pl.rotation.z = fp; u.pr.rotation.z = -fp;
     });
