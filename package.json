@@ -1,0 +1,16 @@
+{
+  "name": "cassowary-country",
+  "version": "1.0.0",
+  "private": true,
+  "description": "A cel-shaded three.js game: defend a little Aussie bush sheep farm from cassowaries with tennis balls, boomerangs and Blue the sheepdog.",
+  "license": "MIT",
+  "author": "Andrei Kuznetsov",
+  "scripts": {
+    "build": "bash build.sh",
+    "serve": "bash build.sh && python3 -m http.server 8000 --directory dist",
+    "test": "bash build.sh && node tests/smoke.mjs"
+  },
+  "devDependencies": {
+    "playwright": "1.65.2"
+  }
+}
