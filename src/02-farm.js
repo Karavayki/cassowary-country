@@ -619,7 +619,7 @@ function roomy(x, z, r, gap) {
   });
   rm.castShadow = rm.receiveShadow = true; scene.add(rm);
 }
-// CC0 model props (bushes, boulders, stumps and logs) through the far bush, thicker the further out
+// CC0 model props (boulders, stumps and logs) through the far bush, thicker the further out
 {
   const tint = { grass: ['#4a5733', '#56633b', '#66703f', '#7a8466'], dirt: ['#8a7563', '#9c8166', '#a3876b', '#7a6656'], leafsGreen: ['#5b6b3f'], woodBark: ['#6e5236', '#7d6040'] };
   const greens = ['#4f5e36', '#5d6a3c', '#6a7444', '#46532f'];
@@ -639,8 +639,6 @@ function roomy(x, z, r, gap) {
     geo.computeVertexNormals(); geo.computeBoundingBox(); return geo;
   };
   const kinds = [
-    { n: 'bush', N: 220, size: [0.8, 1.4], gap: 2.0, sink: 0.05, green: true },
-    { n: 'bush_large', N: 150, size: [1.3, 2.2], gap: 2.2, sink: 0.08, green: true },
     { n: 'rock_large', N: 110, size: [1.8, 3.8], gap: 2.6, sink: 0.12 },
     { n: 'rock_tall', N: 60, size: [2.2, 4.2], gap: 2.6, sink: 0.1 },
     { n: 'stump', N: 50, size: [0.7, 1.2], gap: 2.0, sink: 0.05 },

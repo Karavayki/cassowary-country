@@ -9,7 +9,7 @@ is best; phones and tablets get on-screen controls).
 ![The farmer and Blue in the long dry grass in front of a Queenslander homestead with a striped curved verandah roof, golden-hour light](docs/screenshot.png)
 
 A soft, cel-shaded 3D game written with [three.js](https://threejs.org/). The whole game is one
-static HTML page (the character models and nature props are embedded in it) with no servers or downloads
+static HTML page (the character models and a few rock and log models are embedded in it) with no servers or downloads
 beyond three.js itself.
 
 ## How to play
@@ -97,7 +97,7 @@ three.js r128 and two Google Fonts load from public CDNs, so you need to be onli
 | `src/page.html` | Page, menus, HUD and their styles |
 | `vendor/GLTFLoader.js` | three.js r128's glTF loader (MIT) |
 | `assets/farmer.glb`, `assets/dog.glb` | The two rigged, animated character models, embedded as base64 |
-| `assets/props/*.glb` | Low-poly bushes, boulders, stumps and logs for the far bush, embedded as base64 |
+| `assets/props/*.glb` | Low-poly boulders, stumps and logs for the far bush, embedded as base64 |
 | `src/00-assets.js` | Decodes the models, then starts the game |
 | `src/01-world.js` | Renderer, cel shading, sky, light, terrain, collision helpers |
 | `src/02-farm.js` | Homestead, shed, tank, windmill, clothesline, paddock fence, gum trees, bush, grass |
@@ -119,7 +119,7 @@ Some of the techniques:
   warm, and far things fade into a muted golden haze.
 - **Grass that moves.** Tens of thousands of grass tufts are drawn as instances. A vertex shader sways
   them in rolling gusts that you can see crossing the paddocks, and pushes them aside around the
-  farmer, Blue and the nearest cassowaries. The gum trees and bushes lean in the same gusts,
+  farmer, Blue and the nearest cassowaries. The gum trees and scrub lean in the same gusts,
   bending more the higher up they are, and their leaves flutter.
 - **Camera blinds.** Anything right in front of the camera fades out in thin horizontal lines, so
   a tree trunk never blocks your view of the farmer.
@@ -142,7 +142,7 @@ Some of the techniques:
   of walking through them.
 - **Land that rolls.** Near the homestead the ground is almost flat. Past the sheep paddock it
   rises into ridges, dips into gullies and gets lumpier the further you go, with thickets of tall
-  scrub, bushes, boulders, stumps, fallen logs and rock outcrops that grow thicker with distance.
+  scrub, boulders, stumps, fallen logs and rock outcrops that grow thicker with distance.
   Every bush and outcrop out there keeps a gap of at least two metres from its neighbours, so
   there is always a way through.
 - **Graphics settings.** The start screen has a Graphics button: Auto, High, Medium or Low. Auto
@@ -187,7 +187,7 @@ models, textures or sounds were copied from it; everything here was written from
   npm package, then trimmed (no backpack, fewer clips), resampled and quantized with
   [glTF-Transform](https://gltf-transform.dev/). CC0 asks for no credit; we give it anyway.
   See `assets/README.md`.
-- The bushes, boulders, stumps and logs out in the far bush are low-poly models by Quaternius
+- The boulders, stumps and logs out in the far bush are low-poly models by Quaternius
   and Kenney ([kenney.nl](https://www.kenney.nl)), also CC0 1.0, from the same package's
   `library/lowpoly` folder. See `assets/README.md`.
 - Fonts: [Patrick Hand](https://fonts.google.com/specimen/Patrick+Hand) and

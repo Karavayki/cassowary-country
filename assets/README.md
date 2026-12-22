@@ -7,11 +7,11 @@
 
 ## Props
 
-`props/bush.glb`, `bush_large.glb`, `rock_large.glb`, `rock_tall.glb`, `stump.glb` and `log.glb`
+`props/rock_large.glb`, `rock_tall.glb`, `stump.glb` and `log.glb`
 are low-poly nature models from the `library/lowpoly` folder of the same package, whose NOTICE
 lists that folder's models as Quaternius and Kenney (Nature Kit) art under
 [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/). They were decoded from meshopt with
-glTF-Transform; the game recolours them, sizes them and scatters them through the far bush.
+glTF-Transform; the game recolours them, sizes them and scatters them through the far bush. (The pack's low-poly bush models were tried and taken out again.)
 
 The Quaternius farm animal, Stylized Nature MegaKit and 150-nature-models packs were not used:
 their download sites could not be reached from the build machine. The emus, wallabies, wombats

@@ -67,12 +67,21 @@ const farmer = (() => {
   // every bone's resting pose, put back each frame before the clips and the throw turns are applied,
   // so a turn on a bone that the current clips don't move can never pile up frame after frame
   const rest = Object.values(B).map(b => [b, b.quaternion.clone()]);
-  return { root, model, B, A, mixer, rest, handR, hat, hBall, hBoom, torch, torchMesh, torchAt, beam, torchK: 0, yaw: Math.PI, phase: 0, idleT: 0, fall: 0, run: 0, land: 0, air: 0, throwK: 0 };
+  // The clips move the feet as separate targets, and blended or not they drift up to 10% off the
+  // ends of the shins, which stretches the boots into long flat toes. Pin each foot to its own
+  // ankle: where it sits on the shin in the resting pose.
+  model.updateMatrixWorld(true);
+  const ankles = [['LowerLegL', 'FootL'], ['LowerLegR', 'FootR']].map(([l, ft]) => {
+    const leg = model.getObjectByName(l), foot = model.getObjectByName(ft);
+    return leg && foot ? { leg, foot, off: leg.worldToLocal(foot.getWorldPosition(new V3())) } : null;
+  }).filter(Boolean);
+  return { root, model, B, A, mixer, rest, ankles, handR, hat, hBall, hBoom, torch, torchMesh, torchAt, beam, torchK: 0, yaw: Math.PI, phase: 0, idleT: 0, fall: 0, run: 0, land: 0, air: 0, throwK: 0 };
 })();
 
 // Turn a bone about an axis given in the farmer's own frame (x left, y up, z forward), on top of
 // whatever pose the clips put it in.
 const _fq = new T.Quaternion(), _fq2 = new T.Quaternion(), _fq3 = new T.Quaternion(), _fax = new V3();
+const _ank = new V3();
 function turnBone(bone, ax, ay, az, angle) {
   if (!angle) return;
   farmer.root.getWorldQuaternion(_fq3);
@@ -102,6 +111,10 @@ function animateFarmer(dt, speed) {
   set('Death', fall, fall * A.Death.getClip().duration * 0.98);
   for (const [b, q] of f.rest) b.quaternion.copy(q);
   f.mixer.update(0);
+  if (f.ankles.length) {
+    f.model.updateMatrixWorld(true);
+    for (const k of f.ankles) { const w = k.leg.localToWorld(_ank.copy(k.off)); k.foot.parent.worldToLocal(w); k.foot.position.copy(w); }
+  }
   f.root.position.set(P.pos.x, P.pos.y - f.land * 0.12, P.pos.z);
   f.root.rotation.set(0, f.yaw, 0);
   f.land = Math.max(0, f.land - dt * 3.5);
