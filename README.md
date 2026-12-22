@@ -6,7 +6,7 @@ balls, a few boomerangs and Blue, your Australian Shepherd. One kick and it's ov
 **Play it at https://karavayki.github.io/cassowary-country/** (desktop with mouse and keyboard
 is best; phones and tablets get on-screen controls).
 
-![The farmer walking through long dry grass toward the homestead, Blue beside him and two cassowaries ahead, golden-hour light](docs/screenshot.png)
+![The farmer walking through long dry grass toward the homestead, Blue close by and two cassowaries ahead, golden-hour light](docs/screenshot.png)
 
 A soft, cel-shaded 3D game written with [three.js](https://threejs.org/). The whole game is one
 static HTML page with no build tools, servers or downloads beyond three.js itself.
