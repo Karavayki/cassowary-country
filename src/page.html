@@ -48,7 +48,8 @@ h1,h2,.num{font-family:var(--hand);font-weight:400;letter-spacing:-.02em}
 #nav .rd{background:#ff2a1a;animation:blink .45s steps(2,start) infinite;box-shadow:0 0 6px 2px rgba(255,40,20,.8)}
 #nv-warn{color:#ffd0c4;background:rgba(120,20,10,.55)!important}
 @keyframes blink{to{visibility:hidden}}
-#nav .ar{display:inline-block;width:14px;text-align:center;font-size:12px}
+#nav .ar{display:inline-block;width:18px;height:18px;line-height:0}
+#nav .ar svg{display:block;filter:drop-shadow(1px 1px 0 rgba(60,40,20,.6))}
 #nav .dm{min-width:44px;text-align:right;font-variant-numeric:tabular-nums}
 #nav .lb{font-weight:600;opacity:.92;min-width:76px}
 #nav .dt{display:inline-block;width:9px;height:9px;border-radius:50%;box-shadow:0 0 0 1.5px rgba(60,40,20,.6)}
@@ -127,12 +128,12 @@ h1,h2,.num{font-family:var(--hand);font-weight:400;letter-spacing:-.02em}
     <circle id="charge" cx="32" cy="32" r="12" stroke="#d9f23f" stroke-width="4" stroke-dasharray="0 76" transform="rotate(-90 32 32)" stroke-linecap="round"/>
   </svg>
   <div id="nav">
-    <div class="nr" id="nv-warn"><span class="ar">▲</span><span class="dm"></span><span class="dt rd"></span><span class="lb">chasing you</span></div>
-    <div class="nr" id="nv-ball"><span class="ar">▲</span><span class="dm"></span><span class="dt" style="background:#d9f23f"></span><span class="lb">ball</span></div>
-    <div class="nr" id="nv-boom"><span class="ar">▲</span><span class="dm"></span><span class="dt" style="background:#ff9a3a"></span><span class="lb">boomerang</span></div>
-    <div class="nr" id="nv-house"><span class="ar">▲</span><span class="dm"></span><span class="dt" style="background:#c8322a"></span><span class="lb">house</span></div>
-    <div class="nr" id="nv-cass"><span class="ar">▲</span><span class="dm"></span><span class="dt" style="background:#2b4fb0"></span><span class="lb">cassowary</span></div>
-    <div class="nr" id="nv-dog"><span class="ar">▲</span><span class="dm"></span><span class="dt" style="background:#9aa6b8"></span><span class="lb">Blue</span></div>
+    <div class="nr" id="nv-warn" style="--c:#ff3a22"><span class="ar"><svg viewBox="0 0 16 16" width="18" height="18"><polygon points="8,1.5 14,14 2,14" fill="#fff8ea"/><polyline points="2,14 8,1.5 14,14" fill="none" stroke="var(--c)" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"/></svg></span><span class="dm"></span><span class="dt rd"></span><span class="lb">chasing you</span></div>
+    <div class="nr" id="nv-ball" style="--c:#c6e020"><span class="ar"><svg viewBox="0 0 16 16" width="18" height="18"><polygon points="8,1.5 14,14 2,14" fill="#fff8ea"/><polyline points="2,14 8,1.5 14,14" fill="none" stroke="var(--c)" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"/></svg></span><span class="dm"></span><span class="dt" style="background:#d9f23f"></span><span class="lb">ball</span></div>
+    <div class="nr" id="nv-boom" style="--c:#ff8a1e"><span class="ar"><svg viewBox="0 0 16 16" width="18" height="18"><polygon points="8,1.5 14,14 2,14" fill="#fff8ea"/><polyline points="2,14 8,1.5 14,14" fill="none" stroke="var(--c)" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"/></svg></span><span class="dm"></span><span class="dt" style="background:#ff9a3a"></span><span class="lb">boomerang</span></div>
+    <div class="nr" id="nv-house" style="--c:#e0362c"><span class="ar"><svg viewBox="0 0 16 16" width="18" height="18"><polygon points="8,1.5 14,14 2,14" fill="#fff8ea"/><polyline points="2,14 8,1.5 14,14" fill="none" stroke="var(--c)" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"/></svg></span><span class="dm"></span><span class="dt" style="background:#c8322a"></span><span class="lb">house</span></div>
+    <div class="nr" id="nv-cass" style="--c:#3d6be0"><span class="ar"><svg viewBox="0 0 16 16" width="18" height="18"><polygon points="8,1.5 14,14 2,14" fill="#fff8ea"/><polyline points="2,14 8,1.5 14,14" fill="none" stroke="var(--c)" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"/></svg></span><span class="dm"></span><span class="dt" style="background:#2b4fb0"></span><span class="lb">cassowary</span></div>
+    <div class="nr" id="nv-dog" style="--c:#8fa0bb"><span class="ar"><svg viewBox="0 0 16 16" width="18" height="18"><polygon points="8,1.5 14,14 2,14" fill="#fff8ea"/><polyline points="2,14 8,1.5 14,14" fill="none" stroke="var(--c)" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"/></svg></span><span class="dm"></span><span class="dt" style="background:#9aa6b8"></span><span class="lb">Blue</span></div>
   </div>
   <div id="banner"><h2 id="bt"></h2><p id="bs"></p></div>
   <div id="toasts"></div>
