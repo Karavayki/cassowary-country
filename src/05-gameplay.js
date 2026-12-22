@@ -575,6 +575,7 @@ function updateDog(dt) {
   w('Gallop', walkK * runK * up, d.phase * A.Gallop.getClip().duration);
   // asleep she lies flat out on her side, breathing slowly
   w('Death', d.lieT, A.Death.getClip().duration * (0.999 - 0.04 * (0.5 + 0.5 * Math.sin(G.time * 1.6)) * d.lieT));
+  for (const [b, q, sc] of d.rest) { b.quaternion.copy(q); b.scale.copy(sc); }
   d.mixer.update(0);
   if (d.B.Tail2) d.B.Tail2.scale.setScalar(0.32);                  // bobbed tail
   for (const s of ['L', 'R']) { const e = d.B['Ear2' + s]; if (e) e.rotateX(0.55); }   // ears tip over

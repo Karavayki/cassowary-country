@@ -171,9 +171,10 @@ const dog = (() => {
   const B = {}; model.traverse(o => { if (o.isBone) B[o.name] = o; });
   const mixer = new T.AnimationMixer(model), A = {};
   for (const c of gl.animations) { const a = mixer.clipAction(c); a.play(); a.setEffectiveWeight(0); A[c.name] = a; }
+  const rest = Object.values(B).map(b => [b, b.quaternion.clone(), b.scale.clone()]);
   const zzz = new T.Sprite(new T.SpriteMaterial({ map: zzzTex, transparent: true, depthWrite: false })); zzz.scale.setScalar(0.5); zzz.position.set(0, 0.9, 0.3); zzz.visible = false; g.add(zzz);
   scene.add(g);
-  return { g, model, B, A, mixer, head: B.Head, zzz, pos: new V3(-6, 0, -12), yaw: 0.6, vel: 0, state: 'wander', tgt: new V3(), t: 0, phase: 0, idleT: 0, lieT: 0, fatigue: 0, sleepT: 0, prey: null, bored: 0, sit: 0, barkT: 0, lastWhistle: -9 };
+  return { g, model, B, A, mixer, rest, head: B.Head, zzz, pos: new V3(-6, 0, -12), yaw: 0.6, vel: 0, state: 'wander', tgt: new V3(), t: 0, phase: 0, idleT: 0, lieT: 0, fatigue: 0, sleepT: 0, prey: null, bored: 0, sit: 0, barkT: 0, lastWhistle: -9 };
 })();
 
 

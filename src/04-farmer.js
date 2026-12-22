@@ -36,11 +36,20 @@ const farmer = (() => {
   hat.scale.set(1.05, 1, 1.12);
   ride(B.Head, hat, 0, 0.215, -0.005);
   // what the right hand holds
-  const hBall = new T.Mesh(ballGeo, ballMat); hBall.castShadow = true;
+  const heldMat = ballMat.clone(); heldMat.blinds = false;   // never faded by the near-camera lines
+  const hBall = new T.Mesh(ballGeo, heldMat); hBall.castShadow = true;
   const hBoom = new T.Mesh(boomGeo, new T.MeshStandardMaterial({ vertexColors: true, side: T.DoubleSide, noBlinds: true }));
   hBoom.scale.setScalar(1.5); hBoom.rotation.set(Math.PI / 2, 0, 0.3); hBoom.castShadow = true;
   const handR = ride(B.WristR, new T.Group(), 0, 0, 0);
-  ride(B.WristR, hBall, 0, -0.07, 0.03); ride(B.WristR, hBoom, 0, -0.07, 0.03);
+  // the ball sits in the palm, between the wrist and the middle knuckles, not round the wrist
+  const palmW = new V3(), knW = new V3(), iW = new V3(), pW = new V3(), hipW = new V3();
+  B.WristR.getWorldPosition(palmW); (B.Middle2R || B.Middle1R).getWorldPosition(knW);
+  B.Index1R.getWorldPosition(iW); B.Pinky1R.getWorldPosition(pW); B.Hips.getWorldPosition(hipW);
+  // (this rig's finger roots all sit at the wrist, so the spot is set by eye: at the curl of the
+  // fingers and a ball's width in front of them, held in the fingertips rather than round the hand)
+  palmW.lerp(knW, 0.8); palmW.z += 0.065; palmW.y -= 0.01;
+  const ballAt = ride(B.WristR, hBall, 0, 0, 0); ballAt.parent.updateMatrixWorld(true); ballAt.position.copy(ballAt.parent.worldToLocal(palmW.clone()));
+  const boomAt = ride(B.WristR, hBoom, 0, 0, 0); boomAt.position.copy(ballAt.position);
   // a long torch for the night: carried in the left hand and pointed where you look
   const torchMesh = new T.Group();
   { const body = new T.Mesh(new T.CylinderGeometry(0.03, 0.026, 0.3, 10), new T.MeshStandardMaterial({ color: col('#26282b'), noBlinds: true })); body.rotation.x = Math.PI / 2; torchMesh.add(body);
@@ -55,7 +64,10 @@ const farmer = (() => {
   beam.renderOrder = 5; beam.frustumCulled = false; scene.add(beam);
   const mixer = new T.AnimationMixer(model), A = {};
   for (const c of gl.animations) { const a = mixer.clipAction(c); a.play(); a.setEffectiveWeight(0); A[c.name] = a; }
-  return { root, model, B, A, mixer, handR, hat, hBall, hBoom, torch, torchMesh, torchAt, beam, torchK: 0, yaw: Math.PI, phase: 0, idleT: 0, fall: 0, run: 0, land: 0, air: 0, throwK: 0 };
+  // every bone's resting pose, put back each frame before the clips and the throw turns are applied,
+  // so a turn on a bone that the current clips don't move can never pile up frame after frame
+  const rest = Object.values(B).map(b => [b, b.quaternion.clone()]);
+  return { root, model, B, A, mixer, rest, handR, hat, hBall, hBoom, torch, torchMesh, torchAt, beam, torchK: 0, yaw: Math.PI, phase: 0, idleT: 0, fall: 0, run: 0, land: 0, air: 0, throwK: 0 };
 })();
 
 // Turn a bone about an axis given in the farmer's own frame (x left, y up, z forward), on top of
@@ -88,6 +100,7 @@ function animateFarmer(dt, speed) {
   set('Walk', walkK * (1 - runK) * (1 - f.air) * live, f.phase * A.Walk.getClip().duration);
   set('Run', (walkK * runK * (1 - f.air) + f.air) * live, (f.air > 0.5 ? 0.3 : f.phase) * A.Run.getClip().duration);
   set('Death', fall, fall * A.Death.getClip().duration * 0.98);
+  for (const [b, q] of f.rest) b.quaternion.copy(q);
   f.mixer.update(0);
   f.root.position.set(P.pos.x, P.pos.y - f.land * 0.12, P.pos.z);
   f.root.rotation.set(0, f.yaw, 0);
@@ -126,12 +139,12 @@ function animateFarmer(dt, speed) {
   if (f.torchK > 0.01) turnBone(B.UpperArmL, 1, 0, 0, -(1.3 + P.pitch * 0.8) * f.torchK);
   updateTorch();
   // look where you aim a little
-  turnBone(B.Neck, 1, 0, 0, -P.pitch * 0.35);
+  turnBone(B.Neck, 1, 0, 0, clamp(-P.pitch * 0.3, -0.22, 0.22));
   const justThrew = G.throwAnim > 0.15 && G.throwAnim < 1;
   f.hBall.visible = !boom && G.carry > 0 && !justThrew;
   f.hBoom.visible = boom && G.boomCarry > 0 && !justThrew;
 }
-function farmerHand(out) { farmer.root.updateMatrixWorld(true); return farmer.handR.getWorldPosition(out); }
+function farmerHand(out) { farmer.root.updateMatrixWorld(true); return farmer.hBall.getWorldPosition(out); }
 
 const _tp = new V3(), _td = new V3();
 function updateTorch() {
