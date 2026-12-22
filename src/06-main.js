@@ -226,6 +226,7 @@ function applyQuality(level) {
   if (sun.shadow.mapSize.x !== q.shadow) { sun.shadow.mapSize.set(q.shadow, q.shadow); if (sun.shadow.map) { sun.shadow.map.dispose(); sun.shadow.map = null; } }
   if (relink) scene.traverse(o => { if (o.material) (Array.isArray(o.material) ? o.material : [o.material]).forEach(m => { m.needsUpdate = true; }); });
   const gr = scene.userData.grass; if (gr) gr.count = Math.floor(gr.userData.full * q.grass);
+  flocks.forEach((fl, i) => fl.birds.forEach(b => { b.visible = level !== 'low' || i < 2; }));
   renderer.setPixelRatio(q.pr); renderer.setSize(innerWidth, innerHeight);
   const nm = level[0].toUpperCase() + level.slice(1);
   $('quality').textContent = qMode === 'auto' ? 'Auto: ' + nm : nm;

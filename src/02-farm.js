@@ -718,12 +718,15 @@ const motes = (() => {
 const flocks = [];
 {
   const pink = std('#e88aa0'), grey = std('#9a9ca4');
-  for (let f = 0; f < 2; f++) {
-    const fl = { c: new V3(rr(-80, 80), rr(30, 42), rr(-90, -30)), r: rr(25, 40), sp: rr(0.18, 0.28) * (f ? -1 : 1), birds: [] };
+  const bodyG = new T.SphereGeometry(0.16, 6, 4), wingG = new T.PlaneGeometry(0.7, 0.28); wingG.translate(0.35, 0, 0);
+  // six flocks of eight, some skimming low over the paddocks (Low graphics shows two of them)
+  for (let f = 0; f < 6; f++) {
+    const a = rr(0, TAU), low = f % 2 === 1, d = low ? rr(15, 60) : rr(20, 110), cx = Math.cos(a) * d, cz = Math.sin(a) * d - 20;
+    const fl = { c: new V3(cx, Math.max(0, H(cx, cz)) + (low ? rr(14, 22) : rr(28, 44)), cz), r: rr(22, 42), sp: rr(0.18, 0.3) * (f % 3 ? -1 : 1), birds: [] };
     for (let i = 0; i < 8; i++) {
       const g = new T.Group();
-      const body = new T.Mesh(new T.SphereGeometry(0.16, 6, 4), pink); body.scale.set(1, 0.8, 2.2); g.add(body);
-      const wl = new T.Mesh(new T.PlaneGeometry(0.7, 0.28), grey); wl.geometry.translate(0.35, 0, 0); wl.rotation.x = -Math.PI / 2; const wr = wl.clone(); wr.scale.x = -1;
+      const body = new T.Mesh(bodyG, pink); body.scale.set(1, 0.8, 2.2); g.add(body);
+      const wl = new T.Mesh(wingG, grey); wl.rotation.x = -Math.PI / 2; const wr = wl.clone(); wr.scale.x = -1;
       const pl = new T.Group(); pl.add(wl); const pr = new T.Group(); pr.add(wr); g.add(pl, pr);
       grey.side = T.DoubleSide;
       g.userData = { pl, pr, o: rr(0, TAU), off: new V3(rr(-6, 6), rr(-3, 3), rr(-6, 6)) };
