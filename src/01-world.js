@@ -354,9 +354,11 @@ function bakeStatic(group) {
 const floors = [];    // raised walkable surfaces {x0,x1,z0,z1,y}: the verandah deck and its stairs
 const camBoxes = [];  // solid volumes the camera may not pass through {x0,x1,y0,y1,z0,z1}
 // the ground under a point: terrain, or a deck or step you can step up onto from height y
-function groundAt(x, z, y) {
+// solidUp: a deck or stair is solid all the way down, so anyone found inside its footprint below it
+// stands on it, however they got there (used for the farmer, so he can never end up sunk in the deck)
+function groundAt(x, z, y, solidUp) {
   let g = H(x, z);
-  for (let i = 0; i < floors.length; i++) { const f = floors[i]; if (x > f.x0 && x < f.x1 && z > f.z0 && z < f.z1 && f.y > g && f.y <= y + 0.45) g = f.y; }
+  for (let i = 0; i < floors.length; i++) { const f = floors[i]; if (x > f.x0 && x < f.x1 && z > f.z0 && z < f.z1 && f.y > g && (f.y <= y + 0.45 || (solidUp && f.solid))) g = f.y; }
   return g;
 }
 // distance along a ray to the first camera-blocking box (Infinity when clear); rays starting inside a box ignore it

@@ -114,7 +114,7 @@ const HOUSE = { x: 0, z: -22, fy: 1.2 };
     const z = VF + (NST - k + 0.5) * TREAD;
     bx(2 * SW, 0.05, TREAD + 0.03, deckTop, 0, k * STEP - 0.025, z);
     bx(2 * SW - 0.1, STEP - 0.04, 0.03, darkM, 0, k * STEP - STEP / 2, z + TREAD / 2 - 0.02, g, false);
-    floors.push({ x0: hx - SW - 0.05, x1: hx + SW + 0.05, z0: hz + VF + (NST - k) * TREAD, z1: hz + VF + (NST - k + 1) * TREAD, y: base + k * STEP });
+    floors.push({ x0: hx - SW - 0.05, x1: hx + SW + 0.05, z0: hz + VF + (NST - k) * TREAD, z1: hz + VF + (NST - k + 1) * TREAD, y: base + k * STEP, solid: true });
   }
   const sLen = Math.hypot(NST * TREAD, FY), sAng = Math.atan2(FY, NST * TREAD);
   for (const s of [-1, 1]) {
@@ -278,8 +278,14 @@ const HOUSE = { x: 0, z: -22, fy: 1.2 };
   hb(-VS, VS, VB, VF - 0.55, { top: base + FY - 0.05, h: FY });       // the skirt (only from below the deck)
   hb(-W, W, -D, VB, { top: base + FY - 0.05, h: FY });
   hb(-VS, -SW, VF - 0.55, VF, { top: base + FY - 0.05, h: FY }); hb(SW, VS, VF - 0.55, VF, { top: base + FY - 0.05, h: FY });
-  floors.push({ x0: hx - VS, x1: hx + VS, z0: hz + D - 0.01, z1: hz + VF, y: base + FY });
-  for (const s of [-1, 1]) floors.push({ x0: hx + Math.min(s * W, s * VS), x1: hx + Math.max(s * W, s * VS), z0: hz + VB, z1: hz + D + 0.01, y: base + FY });
+  floors.push({ x0: hx - VS, x1: hx + VS, z0: hz + D - 0.01, z1: hz + VF, y: base + FY, solid: true });
+  for (const s of [-1, 1]) floors.push({ x0: hx + Math.min(s * W, s * VS), x1: hx + Math.max(s * W, s * VS), z0: hz + VB, z1: hz + D + 0.01, y: base + FY, solid: true });
+  // the stair handrails are solid all the way down, so nobody slips in under the stairs from the side
+  for (const s of [-1, 1]) hb(Math.min(s * SW, s * (SW + 0.14)), Math.max(s * SW, s * (SW + 0.14)), VF - 0.05, VF + NST * TREAD, { h: 3 });
+  // the balustrade round the verandah edge: only a wall for someone standing on the deck
+  const onDeck = { bottom: base + FY - 0.35, h: 9 };
+  hb(-VS, -SW - 0.02, VF - 0.14, VF, onDeck); hb(SW + 0.02, VS, VF - 0.14, VF, onDeck);
+  for (const s of [-1, 1]) { hb(Math.min(s * (VS - 0.14), s * VS), Math.max(s * (VS - 0.14), s * VS), VB, VF, onDeck); hb(Math.min(s * W, s * VS), Math.max(s * W, s * VS), VB, VB + 0.14, onDeck); }
   camBoxes.push({ x0: hx - W - 0.4, x1: hx + W + 0.4, y0: base, y1: base + ridgeY - 0.2, z0: hz - D, z1: hz + D });
   camBoxes.push({ x0: hx - W - 0.3, x1: hx + W + 0.3, y0: base + WT, y1: base + ridgeY, z0: hz - D - OV, z1: hz + D + OV });
   camBoxes.push({ x0: hx - VS, x1: hx + VS, y0: base, y1: base + FY, z0: hz + VB, z1: hz + VF });

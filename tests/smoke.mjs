@@ -63,6 +63,23 @@ await p.evaluate(() => { const w = window.__game; w.P.pos.set(0, 0, -12); w.P.ve
 await sim(1.6);
 const deckY = await p.evaluate(() => { const w = window.__game; w.keys.KeyW = false; return w.P.pos.y; });
 check(deckY > 1.1 && deckY < 1.4, 'the farmer climbs the stairs and stands on the deck');
+
+// walk back down the stairs, then walk and jump at the verandah from every side and corner, at a
+// smooth and a very choppy frame rate: he must never end up standing inside the deck below its top
+const down = await p.evaluate(() => { const w = window.__game; w.P.yaw = Math.PI; w.keys.KeyW = true; for (let i = 0; i < 60; i++) w.tick(1 / 30); w.keys.KeyW = false; return w.P.pos.y < 0.5 && w.P.pos.z > -14; });
+check(down, 'the farmer walks back down the stairs');
+const porch = await p.evaluate(() => { const w = window.__game, P = w.P, hx = w.HOUSE.x, hz = w.HOUSE.z, deck = w.H(hx, hz) + w.HOUSE.fy;
+  const inDeck = (x, z) => w.floors.some(f => Math.abs(f.y - deck) < 0.01 && x > f.x0 + 0.05 && x < f.x1 - 0.05 && z > f.z0 + 0.05 && z < f.z1 - 0.05);
+  let sunk = 0, runs = 0, where = ''; w.G.god = true;   // no kicks while we walk about
+  for (let k = 0; k < 36; k++) for (const dt of [1 / 30, 1 / 10]) for (const jump of [false, true]) {
+    runs++; w.G.levelT = 0; const a = k / 36 * Math.PI * 2;
+    P.pos.set(hx + Math.sin(a) * 13, 0, hz + 1.6 + Math.cos(a) * 13); P.pos.y = w.groundAt(P.pos.x, P.pos.z, 99); P.vy = 0; P.vel.set(0, 0, 0);
+    P.yaw = Math.atan2(P.pos.x - hx, P.pos.z - hz - 1.6); w.keys.KeyW = true; w.keys.ShiftLeft = k % 2 === 0;
+    for (let i = 0; i < Math.round(3.5 / dt); i++) { w.keys.Space = jump && i % Math.round(0.5 / dt) === 0; w.tick(dt); if (inDeck(P.pos.x, P.pos.z) && P.pos.y < deck - 0.1 && P.ground) { sunk++; where += ` ${(P.pos.x - hx).toFixed(2)},${(P.pos.z - hz).toFixed(2)},${(P.pos.y - deck).toFixed(2)},${w.G.state}`; break; } }
+  }
+  w.keys.KeyW = w.keys.ShiftLeft = w.keys.Space = false; P.pos.set(0, 0, 8); P.vel.set(0, 0, 0); w.G.god = false;
+  return sunk + '/' + runs + where; });
+check(porch.startsWith('0/'), 'walking or jumping at the verandah from every side never sinks him into the deck (' + porch + ')');
 check(await p.evaluate(() => { const m = window.__game.maxBirds; return m(1) === 5 && m(4) > 11 && m(6) > 2 * m(3); }), 'the flock grows faster each level');
 await p.evaluate(() => { const w = window.__game; w.P.pos.set(0, 0, 8); w.P.vel.set(0, 0, 0); });
 await sim(0.3);

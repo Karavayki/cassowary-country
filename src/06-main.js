@@ -97,7 +97,7 @@ function updatePlayer(dt) {
     if (d < rr2 && d > 1e-4) { P.pos.x = bp.x + dx / d * rr2; P.pos.z = bp.z + dz / d * rr2; }
   }
   const r = Math.hypot(P.pos.x, P.pos.z); if (r > 175) { P.pos.x *= 175 / r; P.pos.z *= 175 / r; }
-  const g = groundAt(P.pos.x, P.pos.z, P.pos.y);
+  const g = groundAt(P.pos.x, P.pos.z, P.pos.y, true);
   if (P.jumpBuf > 0 && (P.ground || P.coyote > 0) && P.vy <= 0) { P.vy = 5.4; P.ground = false; P.coyote = 0; P.jumpBuf = 0; }
   P.vy -= 15 * dt; P.pos.y += P.vy * dt;
   if (P.pos.y <= g || (P.ground && P.vy <= 0 && P.pos.y - g < 0.3)) { if (!P.ground && P.vy < -2.5) farmer.land = clamp(-P.vy / 8, 0.3, 1); P.pos.y = g; P.vy = 0; P.ground = true; } else P.ground = false;
@@ -361,7 +361,7 @@ function boot(d) {
   hudBalls();
   frame();
 }
-window.__game = { sfx, guide, ring, boomTarget, boomStats, wild, pigs, plane, ENV, planDust, maxBirds, applyQuality, tick, farmer, aimPoint, G, P, balls, booms, grantBoomerangs, switchWeapon, updateWaves, cass, dog, sheep, spawnCass, whistle, startCharge, release, keys, hitCass, newGame, camera, renderer, scene };
+window.__game = { H, floors, boxes, groundAt, HOUSE, sfx, guide, ring, boomTarget, boomStats, wild, pigs, plane, ENV, planDust, maxBirds, applyQuality, tick, farmer, aimPoint, G, P, balls, booms, grantBoomerangs, switchWeapon, updateWaves, cass, dog, sheep, spawnCass, whistle, startCharge, release, keys, hitCass, newGame, camera, renderer, scene };
 window.claude?.hot?.ready ? window.claude.hot.ready(boot) : boot(window.claude?.hot?.data ?? {});
 }
 </script>
