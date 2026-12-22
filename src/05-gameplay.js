@@ -70,6 +70,9 @@ const sfx = {
   growl: (x, z) => { const g = vol(x, z, 0.3), pn = panOf(x, z);
     tone({ f: 110, f2: 95, type: 'sawtooth', t: 0.7, g: g * 0.5, vib: 14, pan: pn });
     noise({ t: 0.7, f: 380, type: 'lowpass', q: 1.2, g: g * 0.6, pan: pn }); },
+  // Blue answering the whistle: a bright, friendly arf-arf! that rises at the end, heard from far off
+  happyBark: (x, z) => { const g = Math.max(0.07, vol(x, z, 0.3)), pn = panOf(x, z);
+    [[560, 820, 0], [620, 980, 0.2]].forEach(([f, f2, dl]) => { tone({ f, f2, type: 'sawtooth', t: 0.1, g: g * 0.7, delay: dl, pan: pn }); tone({ f: f * 2, f2: f2 * 2, type: 'triangle', t: 0.09, g: g * 0.35, delay: dl, pan: pn }); noise({ t: 0.07, f: 1500, q: 1.5, g: g * 0.3, delay: dl, pan: pn }); }); },
   hiss: (x, z) => noise({ t: 0.45, f: 3500, type: 'highpass', q: 0.5, g: vol(x, z, 0.4), pan: panOf(x, z) }),
   thud: () => { tone({ f: 90, f2: 30, type: 'sine', t: 0.5, g: 0.6 }); noise({ t: 0.25, f: 300, q: 0.8, g: 0.5 }); },
   empty: () => tone({ f: 220, f2: 180, type: 'square', t: 0.06, g: 0.05 }),
@@ -530,7 +533,7 @@ function whistle() {
   const wasSleeping = dog.state === 'sleep';
   dog.fatigue = Math.min(1, dog.fatigue + (wasSleeping ? 0.12 : 0.2));
   dog.state = 'come'; dog.t = 0; dog.prey = null; dog.zzz.visible = false;
-  setTimeout(() => sfx.bark(dog.pos.x, dog.pos.z), 500);
+  setTimeout(() => sfx.happyBark(dog.pos.x, dog.pos.z), wasSleeping ? 750 : 450);
 }
 // Blue growls as she sets off after a bird, then barks a handful of times as she runs it down
 function dogCharge(d, c) {
