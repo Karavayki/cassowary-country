@@ -50,6 +50,26 @@ const sfx = {
   bonk: (x, z) => { tone({ f: 640, f2: 300, t: 0.22, g: 0.25, pan: panOf(x, z) }); tone({ f: 960, f2: 450, t: 0.16, g: 0.12, delay: 0.03, pan: panOf(x, z) }); },
   pickup: () => { tone({ f: 880, t: 0.08, g: 0.15 }); tone({ f: 1320, t: 0.12, g: 0.13, delay: 0.06 }); },
   boom: (x, z) => { const g = vol(x, z, 0.6); tone({ f: 62, f2: 40, t: 1.1, g, vib: 4, pan: panOf(x, z) }); tone({ f: 124, f2: 80, t: 0.8, g: g * 0.3, pan: panOf(x, z) }); },
+  // a hit bird cries out: a short grunt for a light knock, a long wild squawk for a hard close one
+  yelp: (x, z, k) => { const g = vol(x, z, 0.16 + 0.34 * k), pn = panOf(x, z), t = 0.12 + 0.5 * k, f0 = rr(420, 520) + 380 * k;
+    tone({ f: f0, f2: f0 * (1.6 + 0.6 * k), type: 'sawtooth', t: t * 0.45, g, vib: 20 + 60 * k, pan: pn });
+    tone({ f: f0 * (1.6 + 0.6 * k), f2: f0 * 0.55, type: 'sawtooth', t: t * 0.6, g: g * 0.9, vib: 30 + 70 * k, delay: t * 0.4, pan: pn });
+    noise({ t: t * 0.7, f: 1400 + 1200 * k, q: 2, g: g * 0.5, pan: pn });
+    if (k > 0.55) { tone({ f: f0 * 2.1, f2: f0 * 1.1, type: 'square', t: 0.28 * k, g: g * 0.45, vib: 90, delay: t + 0.05, pan: pn }); tone({ f: f0 * 1.4, f2: f0 * 0.6, type: 'sawtooth', t: 0.35 * k, g: g * 0.6, vib: 50, delay: t + 0.22, pan: pn }); } },
+  // turning tail from Blue: a quick, rising, wobbly eek-eek-eek
+  scared: (x, z) => { const g = vol(x, z, 0.22), pn = panOf(x, z), b = rr(900, 1100);
+    for (let i = 0; i < 3; i++) tone({ f: b * (1 + i * 0.12), f2: b * (1.35 + i * 0.15), type: 'triangle', t: 0.11, g, vib: 120, delay: i * 0.13, pan: pn });
+    noise({ t: 0.35, f: 2600, q: 1.5, g: g * 0.35, delay: 0.05, pan: pn }); },
+  // starting a charge at the farmer: the deep booming rumble cassowaries really make, then a rasping hiss
+  roar: (x, z) => { const g = vol(x, z, 0.75), pn = panOf(x, z);
+    tone({ f: 52, f2: 34, t: 1.5, g, vib: 6, pan: pn });
+    tone({ f: 96, f2: 62, type: 'sawtooth', t: 1.1, g: g * 0.22, vib: 9, pan: pn });
+    noise({ t: 1.2, f: 260, f2: 120, type: 'lowpass', q: 0.8, g: g * 0.5, pan: pn });
+    noise({ t: 0.5, f: 3200, type: 'highpass', q: 0.5, g: g * 0.35, delay: 1.0, pan: pn }); },
+  // Blue setting off after a bird: a low warning growl
+  growl: (x, z) => { const g = vol(x, z, 0.3), pn = panOf(x, z);
+    tone({ f: 110, f2: 95, type: 'sawtooth', t: 0.7, g: g * 0.5, vib: 14, pan: pn });
+    noise({ t: 0.7, f: 380, type: 'lowpass', q: 1.2, g: g * 0.6, pan: pn }); },
   hiss: (x, z) => noise({ t: 0.45, f: 3500, type: 'highpass', q: 0.5, g: vol(x, z, 0.4), pan: panOf(x, z) }),
   thud: () => { tone({ f: 90, f2: 30, type: 'sine', t: 0.5, g: 0.6 }); noise({ t: 0.25, f: 300, q: 0.8, g: 0.5 }); },
   empty: () => tone({ f: 220, f2: 180, type: 'square', t: 0.06, g: 0.05 }),
@@ -189,7 +209,7 @@ function updateCass(c, dt) {
   }
   // fear of Blue
   if (c.hp <= 0 && c.state !== 'stunned' && c.state !== 'flee') driveOff(c);
-  if (c.state !== 'flee' && c.state !== 'scared' && c.state !== 'stunned' && dogD < 6.5 && dog.state !== 'sleep') { c.state = 'scared'; c.t = 0; c.scareT = 0; sfx.hiss(c.pos.x, c.pos.z); }
+  if (c.state !== 'flee' && c.state !== 'scared' && c.state !== 'stunned' && dogD < 6.5 && dog.state !== 'sleep') { c.state = 'scared'; c.t = 0; c.scareT = 0; sfx.scared(c.pos.x, c.pos.z); }
   // two birds closing in on the farmer together: now and then one of them loses heart and walks off
   c.rivalCd = (c.rivalCd || 0) - dt;
   if ((c.state === 'stalk' || c.state === 'charge') && c.rivalCd <= 0) {
@@ -219,7 +239,7 @@ function updateCass(c, dt) {
     }
     case 'stalk': {
       face = toP; want = 1.2 + c.ag * 2.6;
-      if (c.ag >= 1 || (dist < 7 && c.ag > 0.8)) { c.state = 'charge'; c.t = 0; sfx.hiss(c.pos.x, c.pos.z); }
+      if (c.ag >= 1 || (dist < 7 && c.ag > 0.8)) { c.state = 'charge'; c.t = 0; sfx.roar(c.pos.x, c.pos.z); }
       if (!playing || c.ag < 0.35) { c.state = 'roam'; c.t = 0; }
       break;
     }
@@ -344,6 +364,7 @@ function hitCass(c, b, head, extra = 0) {
   if (close === 99) { sfx.bonk(c.pos.x, c.pos.z); toast('Point blank! Off it runs +' + (head ? 25 : 10), '#ffd24a'); }
   else if (extra) { sfx.bonk(c.pos.x, c.pos.z); toast('Boomerang! +' + (head ? 25 : 10), '#ffb35a'); }
   else if (head) { sfx.bonk(c.pos.x, c.pos.z); toast('Bonk! +25', '#d9f23f'); } else { sfx.hit(c.pos.x, c.pos.z); toast('+10'); }
+  sfx.yelp(c.pos.x, c.pos.z, clamp(dmg / 5, 0.12, 1));
 }
 
 // ---------- balls
@@ -511,6 +532,11 @@ function whistle() {
   dog.state = 'come'; dog.t = 0; dog.prey = null; dog.zzz.visible = false;
   setTimeout(() => sfx.bark(dog.pos.x, dog.pos.z), 500);
 }
+// Blue growls as she sets off after a bird, then barks a handful of times as she runs it down
+function dogCharge(d, c) {
+  d.state = 'chase'; d.prey = c; d.t = 0;
+  sfx.growl(d.pos.x, d.pos.z); d.barkT = 0.75; d.barks = 0; d.barkMax = 3 + Math.floor(rnd() * 3);
+}
 function updateDog(dt) {
   const d = dog;
   d.t += dt;
@@ -524,7 +550,7 @@ function updateDog(dt) {
       // tired dogs look for shade
       if (d.fatigue > 0.18) { const s = nearestShade(); if (s) { d.state = 'toShade'; d.tgt.set(s.x, 0, s.z); d.t = 0; } }
       // she'll still go for a bird that wanders right past her
-      const c = threatNear(d.pos.x, d.pos.z, 9); if (c) { d.state = 'chase'; d.prey = c; d.t = 0; sfx.bark(d.pos.x, d.pos.z); }
+      const c = threatNear(d.pos.x, d.pos.z, 9); if (c) { dogCharge(d, c); }
       break;
     }
     case 'toShade': {
@@ -549,14 +575,14 @@ function updateDog(dt) {
     case 'come': {
       tx = P.pos.x; tz = P.pos.z; want = sp;
       const c = threatNear(P.pos.x, P.pos.z, 26);
-      if (c && (pd < 12 || Math.hypot(c.pos.x - d.pos.x, c.pos.z - d.pos.z) < 12)) { d.state = 'chase'; d.prey = c; d.t = 0; sfx.bark(d.pos.x, d.pos.z); }
+      if (c && (pd < 12 || Math.hypot(c.pos.x - d.pos.x, c.pos.z - d.pos.z) < 12)) { dogCharge(d, c); }
       else if (pd < 3.4) { d.state = 'sit'; d.t = 0; d.bored = rr(4, 8); d.vel = Math.min(d.vel, 1.2); }
       break;
     }
     case 'sit': {
       want = 0; tx = P.pos.x; tz = P.pos.z;
       const c = threatNear(P.pos.x, P.pos.z, 26);
-      if (c) { d.state = 'chase'; d.prey = c; d.t = 0; sfx.bark(d.pos.x, d.pos.z); }
+      if (c) { dogCharge(d, c); }
       else if (d.t > d.bored) { d.state = 'wander'; d.t = 0; dogWanderTarget(); }
       else if (pd > 6) { d.state = 'come'; }
       break;
@@ -569,7 +595,7 @@ function updateDog(dt) {
         break;
       }
       tx = c.pos.x; tz = c.pos.z; want = sp * 1.05;
-      d.barkT -= dt; if (d.barkT < 0) { d.barkT = rr(0.8, 1.6); sfx.bark(d.pos.x, d.pos.z); }
+      d.barkT -= dt; if (d.barkT < 0) { d.barks = (d.barks || 0) + 1; d.barkT = d.barks < (d.barkMax || 4) ? rr(0.45, 0.9) : rr(3, 5); sfx.bark(d.pos.x, d.pos.z); }
       if (d.t > 18) { d.prey = null; d.state = 'wander'; d.t = 0; dogWanderTarget(); }
       break;
     }

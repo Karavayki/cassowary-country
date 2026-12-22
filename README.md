@@ -33,6 +33,10 @@ balls and boomerangs off them to shoo them back into the scrub.
   you. If it hits a bird or a tree it drops under an orange beam, and you have to go and fetch it.
 - **Close hits count more.** The nearer you are to the bird when a ball or boomerang hits it,
   the more it hurts its pride. Any hit from 3 m or less sends it running.
+- **Listen.** A bird that starts a charge at you lets out a deep, booming rumble. A hit bird
+  squawks, from a short grunt for a light knock to a wild cry for a hard close one, and a bird
+  that turns tail from Blue gives a frightened eek. Blue growls as she sets off after a bird and
+  barks a few times as she runs it down.
 - **Where everything is.** A column at the right edge of the screen shows the way and the
   distance to the nearest loose ball, the nearest dropped boomerang, the house, the nearest
   cassowary and Blue. A flashing red row warns you when a bird is chasing you from behind.
