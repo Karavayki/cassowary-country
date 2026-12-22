@@ -24,13 +24,40 @@ function shadeChunk(s, blinds) {
     ${blinds ? `float bl = 1.0 - smoothstep(1.1, 2.3, camD);
     if (bl > 0.0 && abs(mod(gl_FragCoord.y, 5.0) - 2.5) < bl * 2.7) discard;` : ''}`);
 }
+// Painted patterns for the glTF characters, worked out from the model's own (rest pose) coordinates so
+// they stick to the cloth and fur as the skeleton moves: a checked work shirt and a blue merle coat.
+const PATTERN_GLSL = `
+float pHash(vec3 p) { p = fract(p * 0.3183099 + 0.1); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
+float pNoise(vec3 x) { vec3 i = floor(x), f = fract(x); f = f * f * (3.0 - 2.0 * f);
+  return mix(mix(mix(pHash(i), pHash(i + vec3(1,0,0)), f.x), mix(pHash(i + vec3(0,1,0)), pHash(i + vec3(1,1,0)), f.x), f.y),
+             mix(mix(pHash(i + vec3(0,0,1)), pHash(i + vec3(1,0,1)), f.x), mix(pHash(i + vec3(0,1,1)), pHash(i + vec3(1,1,1)), f.x), f.y), f.z); }`;
+function patternChunk(s, kind, k) {
+  s.vertexShader = 'varying vec3 vPat;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vPat = position;');
+  s.fragmentShader = 'varying vec3 vPat;\n' + PATTERN_GLSL + '\n' + s.fragmentShader.replace('#include <color_fragment>', '#include <color_fragment>\n' + (kind === 'plaid' ? `
+    { vec3 q = vPat * ${(k || 1).toFixed(4)};
+      float a = step(0.55, fract(q.x + q.z * 0.6)), b = step(0.55, fract(q.y));
+      float thinA = step(0.94, fract(q.x * 2.0 + q.z * 1.2)), thinB = step(0.94, fract(q.y * 2.0 + 0.5));
+      diffuseColor.rgb *= 1.0 - 0.32 * a - 0.32 * b;
+      diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.62, 0.08, 0.05), (thinA + thinB) * 0.6 * (1.0 - a * b)); }` : `
+    { vec3 q = vPat * ${(k || 1).toFixed(4)};
+      float n = pNoise(q) * 0.6 + pNoise(q * 2.3 + 7.0) * 0.4;
+      float fleck = pNoise(q * 6.0 + 3.0);
+      vec3 merle = vec3(0.27, 0.3, 0.35) * (0.8 + 0.35 * fleck);
+      vec3 coat = mix(merle, vec3(0.03, 0.03, 0.04), smoothstep(0.56, 0.62, n));
+      float legs = 1.0 - smoothstep(-0.24, -0.12, vPat.z);   // the dog model is z-up in its own space
+      coat = mix(coat, vec3(0.55, 0.22, 0.06), legs * ${kind === 'merleLight' ? '0.0' : '1.0'});
+      ${kind === 'merleLight' ? `float body = smoothstep(-0.02, 0.1, vPat.z) * (1.0 - (1.0 - smoothstep(-0.55, -0.42, vPat.y)) * (1.0 - smoothstep(0.32, 0.4, vPat.z)));
+      coat = mix(vec3(0.93, 0.91, 0.87), coat, body);` : ''}
+      diffuseColor.rgb = coat; }`));
+}
 class Toon extends THREE.MeshToonMaterial {
   constructor(p = {}) {
     const q = Object.assign({}, p); const nb = q.noBlinds; delete q.noBlinds; delete q.roughness; delete q.metalness; delete q.flatShading;
+    const pat = q.pattern, pk = q.patScale; delete q.pattern; delete q.patScale;
     super(Object.assign({ gradientMap: RAMP }, q));
-    this.blinds = !nb; this.wind = null; this.windKey = '';
-    this.onBeforeCompile = s => { shadeChunk(s, this.blinds); if (this.wind) this.wind(s); };
-    this.customProgramCacheKey = () => 'toon' + (this.blinds ? 'B' : 'n') + this.windKey;
+    this.blinds = !nb; this.wind = null; this.windKey = ''; this.pattern = pat || ''; this.patScale = pk || 1;
+    this.onBeforeCompile = s => { shadeChunk(s, this.blinds); if (this.pattern) patternChunk(s, this.pattern, this.patScale); if (this.wind) this.wind(s); };
+    this.customProgramCacheKey = () => 'toon' + (this.blinds ? 'B' : 'n') + this.windKey + this.pattern + this.patScale;
   }
 }
 const T = Object.assign({}, THREE, { MeshStandardMaterial: Toon, MeshLambertMaterial: Toon }), V3 = T.Vector3, TAU = Math.PI * 2;
@@ -63,10 +90,10 @@ function H(x, z) {
   const ridge = 1 - Math.abs(2 * fbm(x * 0.017 + 31, z * 0.017 - 17, 4) - 1);
   const gully = sstep(0.62, 0.8, fbm(x * 0.012 - 50, z * 0.012 + 22, 3));
   return f * (fbm(x * 0.011 + 7.3, z * 0.011 - 2.1) - 0.45) * 18
-    + far * (ridge * ridge * 11 - 3.5 - gully * 5)
-    + sstep(38, 70, r) * (fbm(x * 0.045 - 5, z * 0.045 + 9, 3) - 0.5) * 4
+    + far * (ridge * ridge * 11 - 3.5 - gully * 5) * 1.35
+    + sstep(38, 70, r) * (fbm(x * 0.045 - 5, z * 0.045 + 9, 3) - 0.5) * 5.4
     + sstep(150, 260, r) * 16
-    + (fbm(x * 0.09, z * 0.09, 2) - 0.5) * (0.25 + 0.4 * f + 0.6 * far);
+    + (fbm(x * 0.09, z * 0.09, 2) - 0.5) * (0.25 + 0.4 * f + 0.85 * far);
 }
 const _n = new V3();
 function normalAt(x, z) { const e = 0.3; _n.set(H(x - e, z) - H(x + e, z), 2 * e, H(x, z - e) - H(x, z + e)).normalize(); return _n; }
@@ -114,15 +141,18 @@ scene.fog = new T.FogExp2(FOG.getHex(), 0.0046);
 scene.background = FOG.clone();
 
 const SUN = new V3(-0.78, 0.26, -0.42).normalize();
+const MOON = new V3(0.42, 0.62, 0.5).normalize();
+// time of day and weather, driven by the level: tod 0 is the golden afternoon, 1 is moonlit night
+const ENV = { tod: 0, dusk: 0, night: 0, dust: 0, light: SUN.clone() };
 
 // sky dome
 {
   const g = new T.SphereGeometry(900, 48, 24);
   const m = new T.ShaderMaterial({
     side: T.BackSide, depthWrite: false, fog: false,
-    uniforms: { sunDir: { value: SUN }, time: U.time, hor: { value: FOG }, horL: { value: FOG.clone().convertSRGBToLinear().multiplyScalar(1.25) } },
+    uniforms: { sunDir: { value: SUN }, moonDir: { value: MOON }, time: U.time, hor: { value: FOG }, horL: { value: FOG.clone().convertSRGBToLinear().multiplyScalar(1.25) }, dusk: { value: 0 }, night: { value: 0 }, haze: { value: 0 } },
     vertexShader: `varying vec3 vD; void main(){ vD = normalize(position); vec4 p = projectionMatrix*modelViewMatrix*vec4(position,1.); gl_Position = p.xyww; }`,
-    fragmentShader: `uniform vec3 sunDir; uniform float time; uniform vec3 hor; uniform vec3 horL; varying vec3 vD;
+    fragmentShader: `uniform vec3 sunDir; uniform vec3 moonDir; uniform float time; uniform vec3 hor; uniform vec3 horL; uniform float dusk; uniform float night; uniform float haze; varying vec3 vD;
       float h(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
       float n(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x),f.y);}
       float fb(vec2 p){float s=0.,a=.5;for(int i=0;i<5;i++){s+=a*n(p);p*=2.07;a*=.5;}return s;}
@@ -139,11 +169,18 @@ const SUN = new V3(-0.78, 0.26, -0.42).normalize();
         float cl = fb(uv*vec2(1.0,2.6));
         cl = smoothstep(0.52, 0.8, cl) * smoothstep(0.03, 0.3, d.y);
         vec3 cc = mix(vec3(0.85,0.42,0.30), vec3(1.0,0.75,0.5), pow(s, 3.));
-        c = mix(c, cc, cl * 0.75);
+        c = mix(c, cc * (1.0 - 0.85 * night), cl * 0.75);
+        c *= mix(vec3(1.0), vec3(1.08, 0.62, 0.5), dusk * (1.0 - smoothstep(0.1, 0.6, y)));
+        vec3 nightSky = mix(vec3(0.03, 0.045, 0.1), vec3(0.008, 0.012, 0.035), smoothstep(0.0, 0.7, y));
+        float st = step(0.9972, h(floor(d.xz / (d.y + 0.35) * 160.0))) * smoothstep(0.04, 0.3, d.y) * (1.0 - cl);
+        float mm = max(dot(d, moonDir), 0.);
+        nightSky += vec3(0.85, 0.9, 1.0) * st * 0.8 + vec3(0.95, 0.96, 1.0) * smoothstep(0.9990, 0.9994, mm) * 2.5 + vec3(0.25, 0.3, 0.45) * pow(mm, 30.) * 0.35;
+        c = mix(c, nightSky, night);
+        c = mix(c, horL, haze);
         gl_FragColor = vec4(c, 1.);
         #include <tonemapping_fragment>
         #include <encodings_fragment>
-        gl_FragColor.rgb = mix(hor, gl_FragColor.rgb, smoothstep(0.0, 0.1, d.y + 0.01));
+        gl_FragColor.rgb = mix(hor, gl_FragColor.rgb, smoothstep(0.0, 0.1 + haze * 0.3, d.y + 0.01));
       }`
   });
   const sky = new T.Mesh(g, m);
@@ -254,7 +291,64 @@ function canvasTex(w, h, draw, rep) {
 
 // ---------- colliders
 const circles = [];   // {x,z,r,h}
-const boxes = [];     // {x0,x1,z0,z1,h,who}
+const boxes = [];     // {x0,x1,z0,z1,h,who, optional top/bottom: only solid for things below top or above bottom}
+// Merge a built group's many small static meshes into one mesh per look, to cut draw calls.
+function bakeStatic(group) {
+  group.updateMatrixWorld(true);
+  const inv = new T.Matrix4().copy(group.matrixWorld).invert(), buckets = new Map(), v = new V3();
+  group.traverse(o => {
+    if (!o.isMesh || o.isInstancedMesh || o.isSkinnedMesh || Array.isArray(o.material) || o.userData.dynamic) return;
+    const m = o.material;
+    const key = [m.color && m.color.getHexString(), m.map ? m.map.uuid : '', m.vertexColors, m.side, m.transparent, m.opacity, m.emissive && m.emissive.getHexString(), m.emissiveIntensity, o.castShadow].join('|');
+    let b = buckets.get(key); if (!b) buckets.set(key, b = { mat: m, list: [], cast: o.castShadow });
+    b.list.push(o);
+  });
+  let removed = 0;
+  for (const b of buckets.values()) {
+    if (b.list.length < 2) continue;
+    const pos = [], nor = [], uv = [], colr = [], hasUv = !!b.mat.map, hasCol = !!b.mat.vertexColors;
+    for (const o of b.list) {
+      const g = o.geometry.index ? o.geometry.toNonIndexed() : o.geometry;
+      const mtx = new T.Matrix4().multiplyMatrices(inv, o.matrixWorld), nm = new T.Matrix3().getNormalMatrix(mtx);
+      const P = g.attributes.position, N = g.attributes.normal, UV = g.attributes.uv, C = g.attributes.color;
+      for (let i = 0; i < P.count; i++) {
+        v.fromBufferAttribute(P, i).applyMatrix4(mtx); pos.push(v.x, v.y, v.z);
+        if (N) { v.fromBufferAttribute(N, i).applyMatrix3(nm).normalize(); nor.push(v.x, v.y, v.z); } else nor.push(0, 1, 0);
+        if (hasUv) uv.push(UV ? UV.getX(i) : 0, UV ? UV.getY(i) : 0);
+        if (hasCol) colr.push(C ? C.getX(i) : 1, C ? C.getY(i) : 1, C ? C.getZ(i) : 1);
+      }
+      o.parent.remove(o); removed++;
+    }
+    const geo = new T.BufferGeometry();
+    geo.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); geo.setAttribute('normal', new T.Float32BufferAttribute(nor, 3));
+    if (hasUv) geo.setAttribute('uv', new T.Float32BufferAttribute(uv, 2));
+    if (hasCol) geo.setAttribute('color', new T.Float32BufferAttribute(colr, 3));
+    const mesh = new T.Mesh(geo, b.mat); mesh.castShadow = b.cast; mesh.receiveShadow = true; group.add(mesh);
+  }
+  return removed;
+}
+const floors = [];    // raised walkable surfaces {x0,x1,z0,z1,y}: the verandah deck and its stairs
+const camBoxes = [];  // solid volumes the camera may not pass through {x0,x1,y0,y1,z0,z1}
+// the ground under a point: terrain, or a deck or step you can step up onto from height y
+function groundAt(x, z, y) {
+  let g = H(x, z);
+  for (let i = 0; i < floors.length; i++) { const f = floors[i]; if (x > f.x0 && x < f.x1 && z > f.z0 && z < f.z1 && f.y > g && f.y <= y + 0.45) g = f.y; }
+  return g;
+}
+// distance along a ray to the first camera-blocking box (Infinity when clear); rays starting inside a box ignore it
+function camRay(ox, oy, oz, dx, dy, dz, maxT) {
+  let best = maxT;
+  for (const b of camBoxes) {
+    let t0 = 0, t1 = best, ok = true;
+    for (const [o, d, lo, hi] of [[ox, dx, b.x0, b.x1], [oy, dy, b.y0, b.y1], [oz, dz, b.z0, b.z1]]) {
+      if (Math.abs(d) < 1e-9) { if (o < lo || o > hi) { ok = false; break; } continue; }
+      let a = (lo - o) / d, c = (hi - o) / d; if (a > c) { const t = a; a = c; c = t; }
+      t0 = Math.max(t0, a); t1 = Math.min(t1, c); if (t0 > t1) { ok = false; break; }
+    }
+    if (ok && t0 > 0) best = Math.min(best, t0);
+  }
+  return best;
+}
 function pushOut(p, rad, who) {
   for (let i = 0; i < circles.length; i++) {
     const c = circles[i]; const dx = p.x - c.x, dz = p.z - c.z, r2 = rad + c.r;
@@ -265,6 +359,8 @@ function pushOut(p, rad, who) {
   for (let i = 0; i < boxes.length; i++) {
     const b = boxes[i];
     if (b.who === 'player' && who !== 'player') continue;
+    if (b.top !== undefined && (p.y || 0) > b.top) continue;
+    if (b.bottom !== undefined && (p.y || 0) < b.bottom) continue;
     const x0 = b.x0 - rad, x1 = b.x1 + rad, z0 = b.z0 - rad, z1 = b.z1 + rad;
     if (p.x > x0 && p.x < x1 && p.z > z0 && p.z < z1) {
       const dl = p.x - x0, dr = x1 - p.x, dd = p.z - z0, du = z1 - p.z, m = Math.min(dl, dr, dd, du);

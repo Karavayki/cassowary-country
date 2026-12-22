@@ -97,7 +97,7 @@ function updatePlayer(dt) {
     if (d < rr2 && d > 1e-4) { P.pos.x = bp.x + dx / d * rr2; P.pos.z = bp.z + dz / d * rr2; }
   }
   const r = Math.hypot(P.pos.x, P.pos.z); if (r > 175) { P.pos.x *= 175 / r; P.pos.z *= 175 / r; }
-  const g = H(P.pos.x, P.pos.z);
+  const g = groundAt(P.pos.x, P.pos.z, P.pos.y);
   if (P.jumpBuf > 0 && (P.ground || P.coyote > 0) && P.vy <= 0) { P.vy = 5.4; P.ground = false; P.coyote = 0; P.jumpBuf = 0; }
   P.vy -= 15 * dt; P.pos.y += P.vy * dt;
   if (P.pos.y <= g || (P.ground && P.vy <= 0 && P.pos.y - g < 0.3)) { if (!P.ground && P.vy < -2.5) farmer.land = clamp(-P.vy / 8, 0.3, 1); P.pos.y = g; P.vy = 0; P.ground = true; } else P.ground = false;
@@ -132,16 +132,11 @@ function placeCamera(dt, hs) {
   const cp = Math.cos(P.pitch), fx = -Math.sin(P.yaw) * cp, fy = Math.sin(P.pitch), fz = -Math.cos(P.yaw) * cp;
   const rx = Math.cos(P.yaw), rz = -Math.sin(P.yaw);
   const tx = P.pos.x + rx * 0.55, ty = P.pos.y + 1.62, tz = P.pos.z + rz * 0.55;
-  // don't sink into the ground or walls behind
-  let d = want;
-  for (; d > 1.0; d -= 0.25) {
-    const x = tx - fx * d, y = ty - fy * d, z = tz - fz * d;
-    if (y < H(x, z) + 0.35) continue;
-    let hit = false;
-    for (const b of boxes) if (b.who === 'all' && x > b.x0 - 0.3 && x < b.x1 + 0.3 && z > b.z0 - 0.3 && z < b.z1 + 0.3 && y < H(x, z) + b.h) { hit = true; break; }
-    if (!hit) break;
-  }
-  camDist = lerp(camDist, d, Math.min(1, dt * (d < camDist ? 20 : 4)));
+  // stop short of walls and roofs behind you (so the house never turns see-through), and of the ground
+  let d = Math.min(want, camRay(tx, ty, tz, -fx, -fy, -fz, want + 0.4) - 0.35);
+  for (; d > 0.6; d -= 0.2) { const x = tx - fx * d, y = ty - fy * d, z = tz - fz * d; if (y >= H(x, z) + 0.35) break; }
+  d = Math.max(0.45, d);
+  camDist = lerp(camDist, d, Math.min(1, dt * (d < camDist ? 25 : 4)));
   _cp.set(tx - fx * camDist, ty - fy * camDist, tz - fz * camDist);
   _cp.y = Math.max(_cp.y, H(_cp.x, _cp.z) + 0.3);
   camera.position.copy(_cp);
@@ -170,7 +165,8 @@ function clearWorld() {
 }
 function newGame() {
   clearWorld();
-  Object.assign(G, { score: 0, wave: 1, levelT: 0, spawnT: 4, carry: 20, store: 300, weapon: 'ball', boomCarry: 0, boomTier: 0, off: 0, charging: false, dieT: 0 });
+  ENV.tod = 0; ENV.dust = 0;
+  Object.assign(G, { dustA: -1, dustB: -1, dustStr: 0, score: 0, wave: 1, levelT: 0, spawnT: 4, carry: 20, store: 300, weapon: 'ball', boomCarry: 0, boomTier: 0, off: 0, charging: false, dieT: 0 });
   $('hscore').textContent = 0; $('hwave').textContent = 1;
   P.pos.set(0, H(0, 8), 8); P.vel.set(0, 0, 0); P.yaw = 0; P.pitch = -0.12; P.roll = 0; P.vy = 0;
   farmer.fall = 0; farmer.yaw = Math.PI; camDist = 3.8;
@@ -202,14 +198,67 @@ $('resume').addEventListener('click', resume);
 // ---------- main loop
 const clock = new T.Clock();
 let menuA = 0;
+// ---------- graphics quality. Auto starts from a guess and steps down while frames come slowly;
+// the menu button picks a level by hand. Low draws at about 60% resolution (scaled up), without
+// shadows and with fewer grass tufts, so it stays playable on older laptops.
+const QSET = {
+  high: { pr: Math.min(devicePixelRatio, MOBILE ? 1.25 : 1.5), shadow: 2048, soft: true, shadows: true, grass: 1 },
+  medium: { pr: Math.min(devicePixelRatio, 1), shadow: 1024, soft: false, shadows: true, grass: 0.7 },
+  low: { pr: 0.6, shadow: 1024, soft: false, shadows: false, grass: 0.4 },
+};
+const QORDER = ['high', 'medium', 'low'];
+let qMode = 'auto', qLevel = 'high', qSlow = 0, qCool = 0, qFrames = 0;
+try { qMode = localStorage.getItem('cassowary-quality') || 'auto'; } catch (e) {}
+function guessQuality() {
+  if (MOBILE) return 'medium';
+  try {
+    const gl = renderer.getContext(), ext = gl.getExtension('WEBGL_debug_renderer_info');
+    const name = ext ? String(gl.getParameter(ext.UNMASKED_RENDERER_WEBGL)) : '';
+    if (/swiftshader|llvmpipe|software/i.test(name)) return 'low';
+    if (/intel.*(hd|uhd) graphics [0-9]{3}\b|intel.*hd graphics$|mali|adreno [1-5]/i.test(name)) return 'medium';
+  } catch (e) {}
+  return 'high';
+}
+function applyQuality(level) {
+  const q = QSET[level]; qLevel = level;
+  const relink = renderer.shadowMap.enabled !== q.shadows || (renderer.shadowMap.type === T.PCFSoftShadowMap) !== q.soft;
+  renderer.shadowMap.enabled = q.shadows; renderer.shadowMap.type = q.soft ? T.PCFSoftShadowMap : T.PCFShadowMap;
+  if (sun.shadow.mapSize.x !== q.shadow) { sun.shadow.mapSize.set(q.shadow, q.shadow); if (sun.shadow.map) { sun.shadow.map.dispose(); sun.shadow.map = null; } }
+  if (relink) scene.traverse(o => { if (o.material) (Array.isArray(o.material) ? o.material : [o.material]).forEach(m => { m.needsUpdate = true; }); });
+  const gr = scene.userData.grass; if (gr) gr.count = Math.floor(gr.userData.full * q.grass);
+  renderer.setPixelRatio(q.pr); renderer.setSize(innerWidth, innerHeight);
+  const nm = level[0].toUpperCase() + level.slice(1);
+  $('quality').textContent = qMode === 'auto' ? 'Auto: ' + nm : nm;
+  qSlow = 0; qCool = 3; qFrames = 0;
+}
+$('quality').addEventListener('click', () => {
+  const modes = ['auto', 'high', 'medium', 'low'];
+  qMode = modes[(modes.indexOf(qMode) + 1) % modes.length];
+  try { localStorage.setItem('cassowary-quality', qMode); } catch (e) {}
+  applyQuality(qMode === 'auto' ? guessQuality() : qMode);
+});
+// watch real frame times while playing; if they stay slow, step down a level
+function watchFrames(real) {
+  if (qMode !== 'auto' || G.state !== 'play') return;
+  if (qCool > 0) { qCool -= real; return; }
+  qFrames++;
+  qSlow = qSlow * 0.97 + (real > 1 / 38 ? 1 : 0) * 0.03;
+  if (qFrames > 120 && qSlow > 0.6) {
+    const i = QORDER.indexOf(qLevel);
+    if (i < QORDER.length - 1) { applyQuality(QORDER[i + 1]); toast('Graphics set to ' + qLevel + ' to keep things smooth', '#fff3c4'); }
+  }
+}
 function frame() {
   requestAnimationFrame(frame);
   if (window.__noRender) return;
-  tick(Math.min(clock.getDelta(), 0.05));
+  const real = clock.getDelta();
+  watchFrames(real);
+  tick(Math.min(real, 0.05));
   renderer.render(scene, camera);
 }
 function tick(dt) {
   G.time += dt; U.time.value = G.time;
+  updateEnv(dt);
   const active = G.state === 'play' || G.state === 'dying';
   if (G.state === 'play') {
     updatePlayer(dt);
@@ -225,7 +274,7 @@ function tick(dt) {
     farmer.fall = k; farmer.yaw = away + Math.PI;
     if (G.fp) { camera.position.set(P.pos.x, P.pos.y + lerp(1.65, 0.35, k), P.pos.z); camera.rotation.set(lerp(P.pitch, 0.5, k), P.yaw + k * 0.4, k * 0.9); }
     else { P.pitch = lerp(P.pitch, -0.45, dt * 2); placeCamera(dt, 0); }
-    farmer.root.position.copy(P.pos); farmer.root.rotation.set(-farmer.fall * 1.45, farmer.yaw, 0, 'YXZ');
+    animateFarmer(dt, 0);
     arm.visible = false;
     $('vig').style.opacity = (1 - G.dieT * 0.4).toFixed(2);
     if (G.dieT > 1.6) gameOver();
@@ -247,6 +296,7 @@ function tick(dt) {
     updateDog(dt);
     if (windWheel) windWheel.rotation.z -= dt * 2.4;
     if (scene.userData.hoist) scene.userData.hoist.rotation.y = Math.sin(G.time * 0.3) * 0.3;
+    if (scene.userData.whirly) scene.userData.whirly.rotation.y += dt * (2 + Math.sin(G.time * 0.4));
     for (const fl of flocks) fl.birds.forEach((b, i) => {
       const a = G.time * fl.sp + i * 0.25, u = b.userData;
       b.position.set(fl.c.x + Math.cos(a) * fl.r + u.off.x, fl.c.y + u.off.y + Math.sin(G.time + i) * 0.6, fl.c.z + Math.sin(a) * fl.r + u.off.z);
@@ -271,7 +321,7 @@ function tick(dt) {
   // sun and shadow box follow the camera
   const fx = camera.position.x, fz = camera.position.z;
   sun.target.position.set(fx, H(fx, fz), fz);
-  sun.position.copy(sun.target.position).addScaledVector(SUN, 120);
+  sun.position.copy(sun.target.position).addScaledVector(ENV.light, 120);
   scene.userData.sky.position.copy(camera.position);
   if (active) { hudBalls(); hudFrame(dt); dogHud(); }
   // grass parts around you, Blue and the nearest birds
@@ -296,6 +346,7 @@ function boot(d) {
     $('doghint').textContent = 'Tap Whistle to call';
   }
   if (window.claude && window.claude.hot && window.claude.hot.snapshot) window.claude.hot.snapshot(() => ({ best: G.best }));
+  applyQuality(qMode === 'auto' ? guessQuality() : qMode);
   $('load').remove();
   show('start', true);
   dogWanderTarget();
@@ -303,7 +354,7 @@ function boot(d) {
   hudBalls();
   frame();
 }
-window.__game = { tick, farmer, aimPoint, G, P, balls, booms, grantBoomerangs, switchWeapon, updateWaves, cass, dog, sheep, spawnCass, whistle, startCharge, release, keys, hitCass, newGame, camera, renderer, scene };
+window.__game = { ENV, planDust, maxBirds, applyQuality, tick, farmer, aimPoint, G, P, balls, booms, grantBoomerangs, switchWeapon, updateWaves, cass, dog, sheep, spawnCass, whistle, startCharge, release, keys, hitCass, newGame, camera, renderer, scene };
 window.claude?.hot?.ready ? window.claude.hot.ready(boot) : boot(window.claude?.hot?.data ?? {});
 }
 </script>

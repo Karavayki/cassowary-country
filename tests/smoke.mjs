@@ -41,7 +41,7 @@ check(s.st === 'play' && s.carry === 20 && s.store === 300, 'game starts with 20
 await shot('01-start');
 
 // throw a ball, let it land, walk over it
-await p.evaluate(() => { const w = window.__game; w.startCharge(); w.G.chargeT = 0.4; w.release(); });
+await p.evaluate(() => { const w = window.__game; w.P.yaw = 1.3; w.tick(1 / 30); w.tick(1 / 30); w.startCharge(); w.G.chargeT = 0.4; w.release(); });  // away from the house basket
 await sim(4);
 s = await state();
 check(s.carry === 19, 'throwing uses a ball');
@@ -57,6 +57,15 @@ await p.evaluate(() => { const w = window.__game; w.G.carry = 5; w.P.pos.set(2.6
 await sim(0.3);
 s = await state();
 check(s.carry === 20 && s.store === 285, 'the house basket tops you up and does not refill');
+
+// walk up the front stairs onto the verandah
+await p.evaluate(() => { const w = window.__game; w.P.pos.set(0, 0, -12); w.P.vel.set(0, 0, 0); w.P.yaw = 0; w.keys.KeyW = true; });
+await sim(1.6);
+const deckY = await p.evaluate(() => { const w = window.__game; w.keys.KeyW = false; return w.P.pos.y; });
+check(deckY > 1.1 && deckY < 1.4, 'the farmer climbs the stairs and stands on the deck');
+check(await p.evaluate(() => { const m = window.__game.maxBirds; return m(1) === 5 && m(4) > 11 && m(6) > 2 * m(3); }), 'the flock grows faster each level');
+await p.evaluate(() => { const w = window.__game; w.P.pos.set(0, 0, 8); w.P.vel.set(0, 0, 0); });
+await sim(0.3);
 
 // hit a cassowary 16 m away
 await p.evaluate(() => { const w = window.__game; w.P.pos.set(0, 0, 8); w.spawnCass(); const c = w.cass[w.cass.length - 1]; c.pos.set(3, 0, -8); c.state = 'windup'; c.t = -2; c.speed = 0; c.ag = 0.6; }); // holds still for the shot

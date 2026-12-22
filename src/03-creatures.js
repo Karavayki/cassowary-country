@@ -30,7 +30,7 @@ for (let i = 0; i < 20; i++) makeBall();
 // the spare-ball basket on the homestead verandah
 const STORE = { x: 2.6, z: -16.2, r: 2.4 };
 const basket = (() => {
-  const g = new T.Group(); g.position.set(STORE.x, 0.62, STORE.z); scene.add(g);
+  const g = new T.Group(); g.position.set(STORE.x + 0.2, H(HOUSE.x, HOUSE.z) + HOUSE.fy, STORE.z - 0.4); scene.add(g);
   const wire = new T.MeshStandardMaterial({ color: col('#6d6a62'), wireframe: true });
   const bk = new T.Mesh(new T.CylinderGeometry(0.42, 0.34, 0.55, 12, 3, true), wire); bk.position.y = 0.28; g.add(bk);
   const fill = new T.Group(); g.add(fill);
@@ -151,74 +151,31 @@ function drawPips(c) {
   c.ptex.needsUpdate = true;
 }
 // ---------- Blue, the Australian Shepherd
-function merleColor(x, y, z, t) {
-  // local coords: +z forward, y up. White chest/collar/feet, copper cheeks and legs, blue merle elsewhere
-  const merle = col('#8f98a3'), black = col('#1b1c21'), whiteC = col('#f2ede4'), copper = col('#b5652c');
-  const n = hash(Math.round(x * 9 + 3), Math.round(y * 9 + z * 7));
-  const n2 = fbm(x * 6 + 10, z * 6 + y * 4, 2);
-  t.copy(n2 > 0.52 ? black : merle).multiplyScalar(0.85 + n * 0.3);
-  if (z > 0.25 && y < 0.55 && Math.abs(x) < 0.16) t.copy(whiteC);          // chest
-  if (z > 0.3 && y > 0.55 && y < 0.7) t.copy(whiteC);                     // collar
-  if (y < 0.14) t.copy(whiteC);                                           // feet
-  else if (y < 0.3) t.copy(copper).multiplyScalar(0.9 + n * 0.2);         // legs
-  return t;
-}
-const dogGeo = (() => {
-  const L = [];
-  L.push({ g: jitter(new T.SphereGeometry(0.5, 14, 10), 0.08, 2), m: M4(new V3(0, 0.55, 0), null, new V3(0.36, 0.34, 0.72)), cv: merleColor });
-  L.push({ g: jitter(new T.SphereGeometry(0.5, 12, 9), 0.12, 4), m: M4(new V3(0, 0.6, 0.28), null, new V3(0.4, 0.42, 0.42)), cv: merleColor });   // chest ruff
-  L.push({ g: new T.SphereGeometry(0.5, 8, 6), m: M4(new V3(0, 0.62, -0.36), null, new V3(0.16, 0.14, 0.14)), cv: (x, y, z, t) => t.copy(col('#2a2b30')) }); // bobtail
-  return merge(L);
-})();
-const dogHeadGeo = (() => {
-  const L = [];
-  const hc = (x, y, z, t) => {
-    const merle = col('#8f98a3'), black = col('#1b1c21'), whiteC = col('#f2ede4'), copper = col('#b5652c');
-    t.copy(fbm(x * 9 + 3, y * 9 + z * 5, 2) > 0.5 ? black : merle);
-    if (Math.abs(x) < 0.035 && z > -0.02) t.copy(whiteC);              // blaze
-    if (z > 0.12 && y < -0.02) t.copy(whiteC);                          // muzzle
-    if (Math.abs(x) > 0.07 && y < 0.0 && z > 0.02 && z < 0.12) t.copy(copper); // cheeks
-    return t;
-  };
-  L.push({ g: new T.SphereGeometry(0.13, 12, 10), m: M4(new V3(0, 0, 0), null, new V3(1, 0.95, 1.05)), cv: hc });
-  L.push({ g: new T.CylinderGeometry(0.055, 0.075, 0.18, 10), m: M4(new V3(0, -0.04, 0.15), new T.Quaternion().setFromEuler(new T.Euler(Math.PI / 2, 0, 0))), cv: hc });
-  L.push({ g: new T.SphereGeometry(0.035, 8, 6), m: M4(new V3(0, -0.02, 0.245)), c: col('#151515') });
-  for (const s of [-1, 1]) {
-    L.push({ g: new T.ConeGeometry(0.06, 0.13, 4), m: M4(new V3(s * 0.085, 0.12, -0.01), new T.Quaternion().setFromEuler(new T.Euler(0.5, 0, s * 0.5)), new V3(1, 1, 0.4)), c: col('#1e1f24') });
-  }
-  return merge(L);
-})();
-const dogMat = new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.9, flatShading: true });
+// A rigged, animated dog model (Quaternius's CC0 "Husky") repainted as a blue merle Aussie: merle coat
+// with black patches, copper legs, white socks and chest, and a bobbed tail.
 const dog = (() => {
-  const g = new T.Group();
-  const body = new T.Mesh(dogGeo, dogMat); body.castShadow = true; g.add(body);
-  const head = new T.Group(); head.position.set(0, 0.82, 0.42); g.add(head);
-  const hm = new T.Mesh(dogHeadGeo, dogMat); hm.castShadow = true; head.add(hm);
-  const eyeBlue = std('#6fb7e8', { roughness: 0.1, emissive: col('#1c4a6a'), emissiveIntensity: 0.4 }), eyeBrown = std('#4a2a10', { roughness: 0.1 });
-  const e1 = new T.Mesh(new T.SphereGeometry(0.022, 8, 6), eyeBlue); e1.position.set(-0.06, 0.03, 0.1); head.add(e1);
-  const e2 = new T.Mesh(new T.SphereGeometry(0.022, 8, 6), eyeBrown); e2.position.set(0.06, 0.03, 0.1); head.add(e2);
-  const tongue = new T.Mesh(new T.BoxGeometry(0.04, 0.01, 0.07), std('#d8607a')); tongue.position.set(0, -0.1, 0.19); tongue.rotation.x = 0.6; head.add(tongue);
-  const legs = [];
-  // two-part legs with real joints: elbow and wrist in front, stifle and hock behind, round paws
-  const legMerle = std('#7f8893', { roughness: 0.9 }), legCopper = std('#a85c2a', { roughness: 0.9 }), pawWhite = std('#f2ede4');
-  for (const [lx, lz, front] of [[-0.11, 0.27, true], [0.11, 0.27, true], [-0.11, -0.25, false], [0.11, -0.25, false]]) {
-    const up = new T.Group(); up.position.set(lx, 0.47, lz); g.add(up);
-    const uLen = front ? 0.22 : 0.25, lLen = front ? 0.22 : 0.24;
-    const ug = new T.Mesh(new T.CylinderGeometry(front ? 0.05 : 0.065, 0.038, uLen, 8), legMerle); ug.position.y = -uLen / 2; ug.castShadow = true; up.add(ug);
-    const low = new T.Group(); low.position.y = -uLen; up.add(low);
-    const jt = new T.Mesh(new T.SphereGeometry(0.039, 8, 6), legCopper); low.add(jt);
-    const lg = new T.Mesh(new T.CylinderGeometry(0.036, 0.03, lLen, 8), legCopper); lg.position.y = -lLen / 2; lg.castShadow = true; low.add(lg);
-    const paw = new T.Group(); paw.position.y = -lLen; low.add(paw);
-    const pm = new T.Mesh(new T.SphereGeometry(0.045, 10, 8), pawWhite); pm.scale.set(0.95, 0.55, 1.35); pm.position.set(0, -0.005, 0.022); pm.castShadow = true; paw.add(pm);
-    for (const tx of [-0.022, 0, 0.022]) { const t = new T.Mesh(new T.SphereGeometry(0.017, 6, 5), pawWhite); t.position.set(tx, -0.008, 0.07); paw.add(t); }
-    const base = front ? [0, 0] : [0.38, -0.62];
-    up.rotation.x = base[0]; low.rotation.x = base[1];
-    legs.push({ up, low, paw, front, base });
-  }
-  const zzz = new T.Sprite(new T.SpriteMaterial({ map: zzzTex, transparent: true, depthWrite: false })); zzz.scale.setScalar(0.5); zzz.position.set(0, 1.1, 0.3); zzz.visible = false; g.add(zzz);
+  const gl = ASSETS.dog, model = gl.scene;
+  const g = new T.Group(); model.scale.setScalar(0.27); g.add(model);
+  model.traverse(o => {
+    if (!o.isMesh) return;
+    const pick = m => {
+      const n = m.name;
+      if (n === 'Material') return new T.MeshStandardMaterial({ color: col('#8d96a0'), skinning: true, noBlinds: true, pattern: 'merle', patScale: 7 });
+      if (n === 'Material.001') return new T.MeshStandardMaterial({ color: col('#f1ece2'), skinning: true, noBlinds: true, pattern: 'merleLight', patScale: 7 });
+      if (n === 'Material.003') return new T.MeshStandardMaterial({ color: col('#7fb6dd'), skinning: true, noBlinds: true, emissive: col('#1c4a6a'), emissiveIntensity: 0.4 });
+      return new T.MeshStandardMaterial({ color: col('#141414'), skinning: true, noBlinds: true });
+    };
+    o.material = Array.isArray(o.material) ? o.material.map(pick) : pick(o.material);
+    o.castShadow = true; o.frustumCulled = false;
+  });
+  const B = {}; model.traverse(o => { if (o.isBone) B[o.name] = o; });
+  const mixer = new T.AnimationMixer(model), A = {};
+  for (const c of gl.animations) { const a = mixer.clipAction(c); a.play(); a.setEffectiveWeight(0); A[c.name] = a; }
+  const zzz = new T.Sprite(new T.SpriteMaterial({ map: zzzTex, transparent: true, depthWrite: false })); zzz.scale.setScalar(0.5); zzz.position.set(0, 0.9, 0.3); zzz.visible = false; g.add(zzz);
   scene.add(g);
-  return { g, head, legs, tongue, zzz, pos: new V3(-6, 0, -12), yaw: 0.6, vel: 0, state: 'wander', tgt: new V3(), t: 0, phase: 0, fatigue: 0, sleepT: 0, prey: null, bored: 0, sit: 0, barkT: 0, lastWhistle: -9 };
+  return { g, model, B, A, mixer, head: B.Head, zzz, pos: new V3(-6, 0, -12), yaw: 0.6, vel: 0, state: 'wander', tgt: new V3(), t: 0, phase: 0, idleT: 0, lieT: 0, fatigue: 0, sleepT: 0, prey: null, bored: 0, sit: 0, barkT: 0, lastWhistle: -9 };
 })();
+
 
 // ---------- first-person arm
 const arm = new T.Group(); camera.add(arm);

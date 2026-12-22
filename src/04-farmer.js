@@ -1,237 +1,150 @@
-
-// ---------- the farmer: an original stylised Aussie character
-// One smooth skinned body (legs, torso and arms bend at real joints, like a rigged character),
-// with rigid head, hat, hands and boots riding on the bones. Animated procedurally below.
+// ---------- the farmer
+// A rigged, animated character model (Quaternius's CC0 "Adventurer", trimmed: no backpack) dressed as an
+// Aussie farmer: checked work shirt, moleskins, brown elastic-sided boots and an Akubra-style hat.
+// Its own walk, run, idle and death clips are blended by speed; the throws are layered on top by
+// turning the right arm's bones.
 const farmer = (() => {
-  const shirtTex = canvasTex(64, 64, (g) => { g.fillStyle = '#4f7fa8'; g.fillRect(0, 0, 64, 64); g.fillStyle = 'rgba(20,35,60,.45)'; for (let i = 0; i < 64; i += 16) { g.fillRect(i, 0, 6, 64); g.fillRect(0, i, 64, 6); } g.fillStyle = 'rgba(255,245,220,.25)'; for (let i = 10; i < 64; i += 16) { g.fillRect(i, 0, 2, 64); g.fillRect(0, i, 64, 2); } }, [3, 3]);
-  const skinM = o => new T.MeshStandardMaterial(Object.assign({ noBlinds: true, skinning: true }, o));
-  const rigM = o => new T.MeshStandardMaterial(Object.assign({ noBlinds: true }, o));
-  const SKIN = '#d8956c';
-  const M = {
-    shirt: skinM({ map: shirtTex }), pants: skinM({ color: col('#a58c5a') }), arms: skinM({ color: col(SKIN) }),
-    collar: rigM({ map: shirtTex }),
-    skin: rigM({ color: col(SKIN) }), boot: rigM({ color: col('#5b3a22') }), sole: rigM({ color: col('#2e1f14') }),
-    hat: rigM({ color: col('#7d5634') }), band: rigM({ color: col('#3a2616') }), dark: rigM({ color: col('#2a1e16') }),
-    white: rigM({ color: col('#f4efe6') }), cheek: rigM({ color: col('#e48a6c') }), brow: rigM({ color: col('#7a4a26') })
-  };
-  const root = new T.Group(); scene.add(root);
-
-  // skeleton, in the bind pose (standing straight, arms down, feet at y = 0)
-  const B = {}, bones = [];
-  const bone = (name, parent, x, y, z) => { const b = new T.Bone(); b.name = name; b.position.set(x, y, z); (parent || root).add(b); B[name] = b; bones.push(b); return b; };
-  bone('hips', null, 0, 0.93, 0);
-  bone('spine', B.hips, 0, 0.12, 0);
-  bone('chest', B.spine, 0, 0.2, 0);
-  bone('neck', B.chest, 0, 0.25, 0);
-  bone('head', B.neck, 0, 0.08, 0);
-  const SIDES = [['R', -1], ['L', 1]];
-  for (const [n, s] of SIDES) {
-    bone('thigh' + n, B.hips, s * 0.1, -0.03, 0);
-    bone('shin' + n, B['thigh' + n], 0, -0.43, 0.01);
-    bone('foot' + n, B['shin' + n], 0, -0.41, -0.01);
-    bone('upper' + n, B.chest, s * 0.215, 0.18, 0);
-    bone('fore' + n, B['upper' + n], 0, -0.27, 0);
-    bone('hand' + n, B['fore' + n], 0, -0.25, 0.01);
-  }
+  const gl = ASSETS.farmer, model = gl.scene;
+  const root = new T.Group(); root.add(model); scene.add(root);
+  const C = { Black: '#3a2418', Grey: '#70492b', Brown2: '#b9a07a', Brown: '#c9b28b', Green: '#4f7fa8', LightGreen: '#5d8db6', Skin: '#d8956c', Eyebrows: '#4a2e1c', Eye: '#1c120c', Hair: '#5a3a22', Gold: '#9c7a3c' };
+  model.traverse(o => {
+    if (!o.isMesh) return;
+    const mk = m => new T.MeshStandardMaterial({ color: col(C[m.name] || '#999999'), skinning: !!o.isSkinnedMesh, noBlinds: true,
+      pattern: (m.name === 'Green' || m.name === 'LightGreen') ? 'plaid' : '', patScale: 9 });
+    o.material = Array.isArray(o.material) ? o.material.map(mk) : mk(o.material);
+    o.castShadow = true; o.receiveShadow = false; o.frustumCulled = false;
+  });
+  const B = {}; model.traverse(o => { if (o.isBone) B[o.name] = o; });
   root.updateMatrixWorld(true);
-  const W = n => B[n].getWorldPosition(new V3());
-  const I = n => bones.indexOf(B[n]);
-
-  // skinned pieces: smooth tubes and lathes, weighted across each joint
-  const blend = (a, b, t) => [[I(a), 1 - t], [I(b), t]];
-  function skinWeights(g, wf) {
-    const p = g.attributes.position, si = [], sw = [];
-    for (let i = 0; i < p.count; i++) {
-      const w = wf(p.getX(i), p.getY(i), p.getZ(i));
-      si.push(w[0][0], w[1] ? w[1][0] : 0, 0, 0); sw.push(w[0][1], w[1] ? w[1][1] : 0, 0, 0);
-    }
-    g.setAttribute('skinIndex', new T.Uint16BufferAttribute(si, 4));
-    g.setAttribute('skinWeight', new T.Float32BufferAttribute(sw, 4));
-    return g;
-  }
-  function tube(top, bot, radius, wf) {
-    const len = top.y - bot.y, g = new T.CylinderGeometry(1, 1, len, 14, 20, true).toNonIndexed();
-    const p = g.attributes.position;
-    for (let i = 0; i < p.count; i++) {
-      const t = 0.5 - p.getY(i) / len; // 0 at the top, 1 at the bottom
-      const r = radius(t);
-      p.setXYZ(i, p.getX(i) * r + lerp(top.x, bot.x, t), lerp(top.y, bot.y, t), p.getZ(i) * r * 0.92 + lerp(top.z, bot.z, t));
-    }
-    g.computeVertexNormals();
-    return skinWeights(g, wf);
-  }
-  function lathe(profile, wf, zScale = 0.78) {
-    const g = new T.LatheGeometry(profile.map(([r, y]) => new T.Vector2(r, y)), 24).toNonIndexed();
-    const p = g.attributes.position;
-    for (let i = 0; i < p.count; i++) p.setZ(i, p.getZ(i) * zScale);
-    g.computeVertexNormals();
-    return skinWeights(g, wf);
-  }
-  function mergeSkinned(list) {
-    const out = new T.BufferGeometry();
-    for (const k of ['position', 'normal', 'uv', 'skinIndex', 'skinWeight']) {
-      const arr = [], size = list[0].attributes[k].itemSize;
-      for (const g of list) arr.push(...g.attributes[k].array);
-      out.setAttribute(k, k === 'skinIndex' ? new T.Uint16BufferAttribute(arr, size) : new T.Float32BufferAttribute(arr, size));
-    }
-    return out;
-  }
-  const torsoW = (x, y) => {
-    if (y < 1.0) return [[I('hips'), 1]];
-    if (y < 1.13) return blend('hips', 'spine', sstep(1.0, 1.13, y));
-    if (y < 1.32) return blend('spine', 'chest', sstep(1.16, 1.3, y));
-    return [[I('chest'), 1]];
+  // things that ride on bones: undo the armature's scale and turn them upright in the farmer's frame
+  const _q = new T.Quaternion(), _s = new V3();
+  const ride = (bone, obj, x, y, z) => {
+    bone.getWorldScale(_s); bone.getWorldQuaternion(_q);
+    const g = new T.Group(); g.scale.setScalar(1 / _s.x); g.quaternion.copy(_q).invert();
+    const inner = new T.Group(); inner.position.set(x, y, z); inner.add(obj); g.add(inner); bone.add(g); return inner;
   };
-  const pantsG = [lathe([[0.0, 0.84], [0.15, 0.85], [0.19, 0.9], [0.195, 0.98], [0.185, 1.05]], torsoW)];
-  const shirtG = [lathe([[0.19, 1.0], [0.182, 1.1], [0.2, 1.2], [0.232, 1.3], [0.235, 1.38], [0.2, 1.45], [0.11, 1.5], [0.0, 1.52]], torsoW)];
-  const armG = [];
-  for (const [n] of SIDES) {
-    const hip = W('thigh' + n), knee = W('shin' + n), ankle = W('foot' + n);
-    const top = new V3(hip.x, hip.y + 0.04, hip.z), bot = new V3(ankle.x, ankle.y - 0.02, ankle.z);
-    const kneeT = (top.y - knee.y) / (top.y - bot.y);
-    pantsG.push(tube(top, bot,
-      t => t < kneeT ? lerp(0.095, 0.07, t / kneeT) : lerp(0.07, 0.055, (t - kneeT) / (1 - kneeT)) + 0.012 * Math.sin(Math.PI * clamp((t - kneeT) / (1 - kneeT) * 1.4, 0, 1)),
-      (x, y) => blend('thigh' + n, 'shin' + n, sstep(knee.y + 0.07, knee.y - 0.07, y))));
-    const sh = W('upper' + n), el = W('fore' + n), wr = W('hand' + n);
-    const armW = (x, y) => blend('upper' + n, 'fore' + n, sstep(el.y + 0.06, el.y - 0.06, y));
-    shirtG.push(tube(new V3(sh.x, sh.y + 0.05, sh.z), new V3(el.x, el.y - 0.05, el.z), t => lerp(0.078, 0.066, t) + (t > 0.82 ? 0.01 : 0), armW)); // rolled cuff
-    armG.push(tube(new V3(el.x, el.y + 0.09, el.z), new V3(wr.x, wr.y - 0.02, wr.z), t => lerp(0.056, 0.044, t), armW));
-  }
-  const skeleton = new T.Skeleton(bones);
-  for (const [geos, m] of [[pantsG, M.pants], [shirtG, M.shirt], [armG, M.arms]]) {
-    const sm = new T.SkinnedMesh(mergeSkinned(geos), m);
-    sm.castShadow = true; sm.frustumCulled = false;
-    root.add(sm); root.updateMatrixWorld(true); sm.bind(skeleton);
-  }
-
-  // rigid parts that ride on the bones
-  const mk = (g, m, parent, x = 0, y = 0, z = 0) => { const o = new T.Mesh(g, m); o.position.set(x, y, z); o.castShadow = true; parent.add(o); return o; };
-  const belt = mk(new T.TorusGeometry(0.19, 0.022, 6, 24), M.dark, B.hips, 0, 0.1, 0); belt.rotation.x = Math.PI / 2; belt.scale.set(1, 0.79, 1);
-  mk(new T.BoxGeometry(0.06, 0.045, 0.02), M.white, B.hips, 0, 0.1, 0.152);
-  const collar = mk(new T.TorusGeometry(0.085, 0.025, 6, 16), M.collar, B.chest, 0, 0.22, 0.01); collar.rotation.x = Math.PI / 2 - 0.2;
-  // head
-  mk(new T.CylinderGeometry(0.06, 0.07, 0.12, 10), M.skin, B.neck, 0, 0.02, 0);
-  const skull = mk(new T.SphereGeometry(0.16, 20, 16), M.skin, B.head, 0, 0.14, 0.01); skull.scale.set(0.95, 1.05, 0.98);
-  mk(new T.SphereGeometry(0.036, 10, 8), M.cheek, B.head, 0, 0.12, 0.165).scale.set(1, 0.9, 1.1); // nose
-  for (const s of [-1, 1]) {
-    const eye = mk(new T.SphereGeometry(0.02, 10, 8), M.dark, B.head, s * 0.058, 0.17, 0.14); eye.scale.set(1, 1.25, 0.6);
-    mk(new T.SphereGeometry(0.036, 8, 6), M.skin, B.head, s * 0.155, 0.13, 0.0).scale.set(0.45, 1, 0.8); // ears
-    const brow = mk(new T.BoxGeometry(0.055, 0.013, 0.012), M.brow, B.head, s * 0.058, 0.215, 0.145); brow.rotation.z = s * 0.18;
-    mk(new T.SphereGeometry(0.03, 8, 6), M.cheek, B.head, s * 0.09, 0.1, 0.13).scale.set(1, 0.6, 0.4); // rosy cheeks
-  }
-  const smile = mk(new T.TorusGeometry(0.035, 0.008, 6, 12, Math.PI), M.dark, B.head, 0, 0.07, 0.15); smile.rotation.z = Math.PI;
-  // wide-brim hat with a dented crown and a band
-  const hat = new T.Group(); hat.position.set(0, 0.26, 0); hat.rotation.x = -0.1; B.head.add(hat);
-  const brimG = new T.CylinderGeometry(0.34, 0.34, 0.018, 32, 1);
-  { const p = brimG.attributes.position; for (let i = 0; i < p.count; i++) { const x = p.getX(i), z = p.getZ(i), r = Math.hypot(x, z); p.setY(i, p.getY(i) + Math.max(0, r - 0.2) * 0.35 * Math.abs(x) / (r || 1)); } brimG.computeVertexNormals(); }
-  mk(brimG, M.hat, hat, 0, 0, 0).scale.set(1, 1, 0.9);
-  mk(new T.CylinderGeometry(0.15, 0.175, 0.16, 24), M.hat, hat, 0, 0.09, 0).scale.set(1, 1, 0.86);
-  mk(new T.CylinderGeometry(0.178, 0.178, 0.035, 24), M.band, hat, 0, 0.03, 0).scale.set(1, 1, 0.87);
-  const crown = mk(new T.SphereGeometry(0.15, 18, 8, 0, TAU, 0, Math.PI / 2), M.hat, hat, 0, 0.165, 0); crown.scale.set(1, 0.32, 0.86);
-  mk(new T.BoxGeometry(0.04, 0.02, 0.2), M.band, hat, 0, 0.21, 0); // the pinch along the crown
-  // mitten hands with a thumb
-  for (const [n, s] of SIDES) {
-    const h = mk(new T.SphereGeometry(0.055, 12, 10), M.skin, B['hand' + n], 0, -0.045, 0.01); h.scale.set(0.8, 1.15, 1);
-    const th = mk(new T.SphereGeometry(0.025, 8, 6), M.skin, B['hand' + n], -s * 0.035, -0.02, 0.04); th.scale.set(1, 1.6, 1);
-  }
-  // elastic-sided boots with a sole and a rounded toe
-  for (const [n] of SIDES) {
-    const f = B['foot' + n];
-    mk(new T.CylinderGeometry(0.068, 0.078, 0.13, 14), M.boot, f, 0, 0.02, -0.005);
-    mk(new T.SphereGeometry(0.075, 14, 10), M.boot, f, 0, -0.025, 0.07).scale.set(0.95, 0.62, 1.45);
-    mk(new T.BoxGeometry(0.13, 0.025, 0.27), M.sole, f, 0, -0.06, 0.045);
-  }
-  // what the right hand holds (the right hand is on the -x side when facing +z)
-  const hBall = new T.Mesh(ballGeo, ballMat); hBall.position.set(0, -0.09, 0.06); hBall.castShadow = true; B.handR.add(hBall);
+  // Akubra-style hat: wide brim curled up at the sides, a pinched crown and a dark band
+  const felt = new T.MeshStandardMaterial({ color: col('#7a5634'), noBlinds: true }), band = new T.MeshStandardMaterial({ color: col('#2b1d14'), noBlinds: true });
+  const hat = new T.Group();
+  const brimG = new T.RingGeometry(0.1, 0.24, 28, 2); brimG.rotateX(-Math.PI / 2);
+  { const p = brimG.attributes.position; for (let i = 0; i < p.count; i++) { const x = p.getX(i), z = p.getZ(i), r = Math.hypot(x, z); p.setY(i, Math.pow(Math.max(0, r - 0.12) / 0.12, 2) * 0.05 * (0.3 + Math.abs(x) / r)); } brimG.computeVertexNormals(); }
+  const brim = new T.Mesh(brimG, new T.MeshStandardMaterial({ color: col('#7a5634'), noBlinds: true, side: T.DoubleSide })); brim.castShadow = true; hat.add(brim);
+  const crownG = new T.CylinderGeometry(0.085, 0.112, 0.13, 20, 2); crownG.translate(0, 0.065, 0);
+  { const p = crownG.attributes.position; for (let i = 0; i < p.count; i++) { if (p.getY(i) > 0.1) { p.setY(i, p.getY(i) - Math.abs(p.getX(i)) * 0.3); p.setX(i, p.getX(i) * 0.86); } } crownG.computeVertexNormals(); }
+  const crown = new T.Mesh(crownG, felt); crown.castShadow = true; hat.add(crown);
+  const bandM = new T.Mesh(new T.CylinderGeometry(0.113, 0.115, 0.03, 20, 1, true), band); bandM.position.y = 0.016; hat.add(bandM);
+  hat.scale.set(1.05, 1, 1.12);
+  ride(B.Head, hat, 0, 0.215, -0.005);
+  // what the right hand holds
+  const hBall = new T.Mesh(ballGeo, ballMat); hBall.castShadow = true;
   const hBoom = new T.Mesh(boomGeo, new T.MeshStandardMaterial({ vertexColors: true, side: T.DoubleSide, noBlinds: true }));
-  hBoom.scale.setScalar(1.5); hBoom.position.set(0, -0.09, 0.06); hBoom.rotation.set(Math.PI / 2, 0, 0.3); hBoom.castShadow = true; B.handR.add(hBoom);
-
-  const legs = SIDES.map(([n]) => ({ hip: B['thigh' + n], knee: B['shin' + n], foot: B['foot' + n] }));
-  const arms = SIDES.map(([n, s]) => ({ sh: B['upper' + n], el: B['fore' + n], hand: B['hand' + n], s }));
-  return { root, B, legs, arms, R: arms[0], hBall, hBoom, yaw: Math.PI, phase: 0, fall: 0, run: 0, land: 0 };
+  hBoom.scale.setScalar(1.5); hBoom.rotation.set(Math.PI / 2, 0, 0.3); hBoom.castShadow = true;
+  const handR = ride(B.WristR, new T.Group(), 0, 0, 0);
+  ride(B.WristR, hBall, 0, -0.07, 0.03); ride(B.WristR, hBoom, 0, -0.07, 0.03);
+  // a long torch for the night: carried in the left hand and pointed where you look
+  const torchMesh = new T.Group();
+  { const body = new T.Mesh(new T.CylinderGeometry(0.03, 0.026, 0.3, 10), new T.MeshStandardMaterial({ color: col('#26282b'), noBlinds: true })); body.rotation.x = Math.PI / 2; torchMesh.add(body);
+    const head = new T.Mesh(new T.CylinderGeometry(0.045, 0.034, 0.07, 12), new T.MeshStandardMaterial({ color: col('#c9a23a'), noBlinds: true })); head.rotation.x = Math.PI / 2; head.position.z = 0.17; torchMesh.add(head);
+    const lens = new T.Mesh(new T.CircleGeometry(0.04, 12), new T.MeshBasicMaterial({ color: 0xfff6d8 })); lens.position.z = 0.206; torchMesh.add(lens); }
+  torchMesh.visible = false;
+  const torchAt = ride(B.WristL, torchMesh, 0, -0.06, 0.03);
+  const torch = new T.SpotLight(col('#fff1d0'), 0, 60, 0.21, 0.4, 1.1); torch.castShadow = false;
+  scene.add(torch, torch.target);
+  const beamGeo = new T.ConeGeometry(Math.tan(0.21) * 30, 30, 20, 1, true); beamGeo.translate(0, -15, 0); beamGeo.rotateX(-Math.PI / 2);
+  const beam = new T.Mesh(beamGeo, new T.MeshBasicMaterial({ color: 0xfff0c8, transparent: true, opacity: 0, depthWrite: false, blending: T.AdditiveBlending, side: T.DoubleSide }));
+  beam.renderOrder = 5; beam.frustumCulled = false; scene.add(beam);
+  const mixer = new T.AnimationMixer(model), A = {};
+  for (const c of gl.animations) { const a = mixer.clipAction(c); a.play(); a.setEffectiveWeight(0); A[c.name] = a; }
+  return { root, model, B, A, mixer, handR, hat, hBall, hBoom, torch, torchMesh, torchAt, beam, torchK: 0, yaw: Math.PI, phase: 0, idleT: 0, fall: 0, run: 0, land: 0, air: 0, throwK: 0 };
 })();
 
-// Procedural gait built from the classic walk-cycle poses: contact (legs apart, body low),
-// passing (legs together, body high), knees that fold through the swing, feet that roll from
-// heel to toe, hips and shoulders that counter-rotate, and arms that swing with soft elbows.
-function animateFarmer(dt, speed) {
-  const f = farmer, B = f.B;
-  const air = !P.ground;
-  const k = clamp(speed / 2.5, 0, 1);
-  f.run = lerp(f.run, clamp((speed - 5.2) / 2.6, 0, 1), Math.min(1, dt * 6));
-  const R = f.run;
-  f.phase += dt * speed * TAU / lerp(1.5, 2.6, R);   // one cycle = two steps
-  const ph = f.phase;
-  const throwing = G.charging || G.throwAnim > 0;
-  const boom = G.weapon === 'boom';
-  const ch = G.charging ? clamp(G.chargeT / 0.85, 0, 1) : 0;
-  const ease = (x) => 1 - Math.pow(1 - x, 3);
-  const L = (o, prop, v, r = 16) => { o[prop] = lerp(o[prop], v, Math.min(1, dt * r)); };
-  const breathe = Math.sin(G.time * 2.1) * (1 - k);
+// Turn a bone about an axis given in the farmer's own frame (x left, y up, z forward), on top of
+// whatever pose the clips put it in.
+const _fq = new T.Quaternion(), _fq2 = new T.Quaternion(), _fq3 = new T.Quaternion(), _fax = new V3();
+function turnBone(bone, ax, ay, az, angle) {
+  if (!angle) return;
+  farmer.root.getWorldQuaternion(_fq3);
+  _fax.set(ax, ay, az).normalize().applyQuaternion(_fq3);
+  _fq.setFromAxisAngle(_fax, angle);
+  bone.parent.getWorldQuaternion(_fq2);
+  bone.getWorldQuaternion(_fq3);
+  bone.quaternion.copy(_fq2.invert().multiply(_fq).multiply(_fq3));
+  bone.updateMatrixWorld(true);
+}
 
-  // legs
-  f.legs.forEach((l, i) => {
-    const p = ph + (i ? Math.PI : 0);
-    const s = Math.sin(p), c = Math.cos(p);
-    const swing = Math.max(0, c);                        // leg travelling forward, foot in the air
-    let hip = -s * lerp(0.5, 0.85, R) * k;
-    let knee = (lerp(0.1, 0.25, R) + Math.pow(swing, 1.3) * lerp(1.05, 1.75, R) + Math.max(0, -c) * Math.max(0, s) * 0.2) * k;
-    let foot = -(hip + knee) * 0.95;                     // keep the sole roughly level...
-    if (s < -0.2 && c > -0.6) foot += (-s - 0.2) * 0.9 * k; // ...rolling onto the toe as the leg trails
-    if (s > 0.6 && c < 0.2) foot -= 0.25 * k;            // ...and landing heel first
-    if (air) { hip = i ? -0.7 : 0.25; knee = i ? 1.35 : 0.55; foot = -0.25; }
-    else if (k < 0.05) { hip = 0.03 * (i ? 1 : -1); knee = 0.07; foot = -0.07; }
-    L(l.hip.rotation, 'x', hip, 18); L(l.knee.rotation, 'x', knee, 18); L(l.foot.rotation, 'x', foot, 18);
-    L(l.hip.rotation, 'z', (i ? 1 : -1) * 0.03, 8);
-  });
-  // body: lowest at contact, highest when passing; a little dip after landing
-  f.land = Math.max(0, f.land - dt * 4);
-  const bob = (Math.abs(Math.cos(ph)) - 0.6) * lerp(0.035, 0.065, R) * k;
-  L(B.hips.position, 'y', 0.93 - 0.025 * k - 0.04 * R + bob - f.land * 0.12 + (air ? 0.02 : 0), 20);
-  L(B.hips.rotation, 'y', Math.sin(ph) * lerp(0.14, 0.2, R) * k, 12);
-  L(B.hips.rotation, 'z', Math.cos(ph) * 0.05 * k * (1 - R), 10);
-  L(B.spine.rotation, 'x', lerp(0.04, 0.24, R) * k + (air ? -0.08 : 0), 10);
-  let twist = -Math.sin(ph) * lerp(0.2, 0.28, R) * k;  // shoulders turn against the hips
-  // arms swing against the legs, elbows soften as they come forward
-  f.arms.forEach((a, i) => {
-    const s = Math.sin(ph + (i ? 0 : Math.PI));
-    L(a.sh.rotation, 'x', -s * lerp(0.45, 0.9, R) * k + (air ? -0.9 : 0) + breathe * 0.02, 14);
-    L(a.sh.rotation, 'z', a.s * (0.1 + 0.05 * k + (air ? 0.6 : 0)), 10);
-    L(a.sh.rotation, 'y', 0, 10);
-    L(a.el.rotation, 'x', -(0.25 + Math.max(0, s) * 0.55 * k + R * 1.0 + (air ? 0.5 : 0)), 14);
-    L(a.hand.rotation, 'x', -0.1, 10);
-  });
-  const Rt = f.R;
-  if (throwing) {
-    const t = G.throwAnim > 0 ? ease(1 - G.throwAnim) : 0;
+function animateFarmer(dt, speed) {
+  const f = farmer, A = f.A;
+  const air = !P.ground && G.state === 'play';
+  f.air = lerp(f.air, air ? 1 : 0, Math.min(1, dt * 10));
+  // blend weights: idle, walk below a stroll, run above; one shared phase keeps the feet in step
+  const walkK = sstep(0.15, 1.0, speed), runK = sstep(1.8, 3.6, speed);
+  const cyc = runK > 0.5 ? speed / lerp(3.6, 4.6, sstep(5, 8.4, speed)) : Math.max(speed, 0.6) / 1.45;
+  f.phase = (f.phase + dt * cyc) % 1;
+  f.idleT += dt;
+  const fall = f.fall;
+  const set = (n, w, t) => { const a = A[n]; if (!a) return; a.setEffectiveWeight(w); if (t !== undefined) a.time = t; };
+  const live = 1 - fall;
+  set('Idle', (1 - walkK) * (1 - f.air) * live, f.idleT % A.Idle.getClip().duration);
+  set('Walk', walkK * (1 - runK) * (1 - f.air) * live, f.phase * A.Walk.getClip().duration);
+  set('Run', (walkK * runK * (1 - f.air) + f.air) * live, (f.air > 0.5 ? 0.3 : f.phase) * A.Run.getClip().duration);
+  set('Death', fall, fall * A.Death.getClip().duration * 0.98);
+  f.mixer.update(0);
+  f.root.position.set(P.pos.x, P.pos.y - f.land * 0.12, P.pos.z);
+  f.root.rotation.set(0, f.yaw, 0);
+  f.land = Math.max(0, f.land - dt * 3.5);
+  f.root.updateMatrixWorld(true);
+  if (fall > 0) { f.hBall.visible = f.hBoom.visible = false; return; }
+  // throws layered over the gait
+  const B = f.B, boom = G.weapon === 'boom';
+  const ease = x => 1 - Math.pow(1 - x, 3);
+  const ch = G.charging ? clamp(G.chargeT / 0.85, 0, 1) : 0;
+  const t = G.throwAnim > 0 ? ease(1 - G.throwAnim) : 0;
+  const throwing = G.charging || G.throwAnim > 0;
+  f.throwK = lerp(f.throwK, throwing ? 1 : 0, Math.min(1, dt * (throwing ? 18 : 6)));
+  const k = f.throwK;
+  if (k > 0.01) {
     if (!boom) {
-      // overhand: arm comes up and back while charging, whips forward on release
-      const back = G.charging ? 0.6 + ch * 2.1 : lerp(2.7, -0.9, t);
-      Rt.sh.rotation.x = lerp(Rt.sh.rotation.x, back, Math.min(1, dt * (G.charging ? 10 : 40)));
-      Rt.sh.rotation.z = lerp(Rt.sh.rotation.z, -0.25, Math.min(1, dt * 20));
-      Rt.el.rotation.x = lerp(Rt.el.rotation.x, G.charging ? -1.4 * ch - 0.3 : lerp(-1.6, -0.1, t), Math.min(1, dt * 30));
-      twist = G.charging ? 0.45 * ch : lerp(0.45, -0.35, t);
-      f.arms[1].sh.rotation.x = lerp(f.arms[1].sh.rotation.x, -0.9 * (G.charging ? ch : 1 - t), Math.min(1, dt * 12));
-      f.legs[1].hip.rotation.x = lerp(f.legs[1].hip.rotation.x, -0.35 * (G.charging ? ch : 1 - t), Math.min(1, dt * 10)); // step into it
+      // overhand: the arm comes up and back while you charge, then whips forward and down
+      const sh = G.charging ? lerp(0.6, 2.5, ch) : lerp(2.5, -1.1, t);
+      const el = G.charging ? lerp(0.3, 1.5, ch) : lerp(1.5, 0.1, t);
+      const tw = G.charging ? -0.5 * ch : lerp(-0.5, 0.45, t);
+      turnBone(B.Torso, 0, 1, 0, tw * k);
+      turnBone(B.UpperArmR, 1, 0, 0, sh * k);
+      turnBone(B.LowerArmR, 1, 0, 0, el * k);
+      if (!f.torchK || f.torchK < 0.5) turnBone(B.UpperArmL, 1, 0, 0, -(G.charging ? 1.0 * ch : 1.0 * (1 - t)) * k);
     } else {
-      // side-arm boomerang throw: arm out wide and back, then swept across the body
-      Rt.sh.rotation.z = lerp(Rt.sh.rotation.z, -1.35, Math.min(1, dt * 20));
-      Rt.sh.rotation.x = lerp(Rt.sh.rotation.x, 0.0, Math.min(1, dt * 20));
-      Rt.sh.rotation.y = lerp(Rt.sh.rotation.y, G.charging ? -0.9 * ch : lerp(-1.2, 1.3, t), Math.min(1, dt * (G.charging ? 10 : 40)));
-      Rt.el.rotation.x = lerp(Rt.el.rotation.x, -0.5, Math.min(1, dt * 20));
-      twist = G.charging ? 0.7 * ch : lerp(0.8, -0.7, t);
+      // side-arm boomerang throw: arm out wide and back, then swept round across the body
+      const sw = G.charging ? lerp(-0.4, -1.3, ch) : lerp(-1.3, 1.4, t);
+      turnBone(B.Torso, 0, 1, 0, (G.charging ? -0.7 * ch : lerp(-0.7, 0.7, t)) * k);
+      turnBone(B.UpperArmR, 0, 0, 1, -1.2 * k);
+      turnBone(B.UpperArmR, 0, 1, 0, sw * k);
+      turnBone(B.LowerArmR, 0, 1, 0, 0.3 * k);
     }
   }
-  L(B.chest.rotation, 'y', twist, 18);
-  L(B.chest.rotation, 'x', breathe * 0.015, 6);
-  // the hand shows what you're carrying, except right after it's thrown
+  // at night the left arm holds the torch out in front, aimed where you look
+  f.torchK = lerp(f.torchK, ENV.night > 0.45 ? 1 : 0, Math.min(1, dt * 3));
+  if (f.torchK > 0.01) turnBone(B.UpperArmL, 1, 0, 0, -(1.3 + P.pitch * 0.8) * f.torchK);
+  updateTorch();
+  // look where you aim a little
+  turnBone(B.Neck, 1, 0, 0, -P.pitch * 0.35);
   const justThrew = G.throwAnim > 0.15 && G.throwAnim < 1;
   f.hBall.visible = !boom && G.carry > 0 && !justThrew;
   f.hBoom.visible = boom && G.boomCarry > 0 && !justThrew;
-  // the head steadies against the body's motion and follows the aim a little
-  L(B.head.rotation, 'x', -P.pitch * 0.4 - B.spine.rotation.x * 0.6, 10);
-  L(B.head.rotation, 'y', -twist * 0.5, 10);
-  f.root.position.set(P.pos.x, P.pos.y, P.pos.z);
-  f.root.rotation.set(-f.fall * 1.45, f.yaw, 0, 'YXZ');
 }
-function farmerHand(out) { farmer.root.updateMatrixWorld(); return farmer.B.handR.getWorldPosition(out); }
+function farmerHand(out) { farmer.root.updateMatrixWorld(true); return farmer.handR.getWorldPosition(out); }
+
+const _tp = new V3(), _td = new V3();
+function updateTorch() {
+  const f = farmer, on = f.torchK > 0.5 && f.fall < 0.5 && !G.fp;
+  f.torchMesh.visible = f.torchK > 0.3 && !G.fp;
+  f.torchAt.getWorldPosition(_tp);
+  if (G.fp) _tp.copy(camera.position).add(_td.set(-0.25, -0.3, 0).applyQuaternion(camera.quaternion));
+  camera.getWorldDirection(_td);
+  f.torch.position.copy(_tp);
+  f.torch.target.position.copy(_tp).addScaledVector(_td, 30);
+  f.torch.intensity = lerp(f.torch.intensity, (on || (G.fp && ENV.night > 0.45)) ? 9 * ENV.night : 0, 0.2);
+  f.beam.position.copy(_tp); f.beam.lookAt(f.torch.target.position);
+  f.beam.material.opacity = 0.05 * f.torch.intensity / 9 * (1 + ENV.dust);
+  // the torch body points the same way
+  if (f.torchMesh.visible) { f.torchMesh.parent.updateMatrixWorld(true); const q = new T.Quaternion(); f.torchMesh.parent.getWorldQuaternion(q); f.torchMesh.quaternion.setFromUnitVectors(new V3(0, 0, 1), _td.clone().applyQuaternion(q.invert())); }
+}

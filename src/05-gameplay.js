@@ -349,7 +349,7 @@ function updateBall(b, dt) {
     for (const bx of boxes) {
       if (bx.who === 'player') continue;
       const x0 = bx.x0 - BALL_R, x1 = bx.x1 + BALL_R, z0 = bx.z0 - BALL_R, z1 = bx.z1 + BALL_R;
-      if (b.pos.x > x0 && b.pos.x < x1 && b.pos.z > z0 && b.pos.z < z1 && b.pos.y < bx.h + H(b.pos.x, b.pos.z) + 0.5) {
+      if (b.pos.x > x0 && b.pos.x < x1 && b.pos.z > z0 && b.pos.z < z1 && b.pos.y < (bx.top !== undefined ? bx.top : bx.h + H(b.pos.x, b.pos.z) + 0.5)) {
         const dl = b.pos.x - x0, dr = x1 - b.pos.x, dd = b.pos.z - z0, du = z1 - b.pos.z, m = Math.min(dl, dr, dd, du);
         if (m === dl) { b.pos.x = x0; if (b.vel.x > 0) b.vel.x *= -0.5; }
         else if (m === dr) { b.pos.x = x1; if (b.vel.x < 0) b.vel.x *= -0.5; }
@@ -377,7 +377,7 @@ function updateBall(b, dt) {
       }
     }
     // ground
-    const g = H(b.pos.x, b.pos.z);
+    const g = groundAt(b.pos.x, b.pos.z, b.pos.y);
     b.ground = false;
     if (b.pos.y - BALL_R < g) {
       b.pos.y = g + BALL_R;
@@ -560,29 +560,26 @@ function updateDog(dt) {
   for (const sp of sheep) { const dx = d.pos.x - sp.pos.x, dz = d.pos.z - sp.pos.z, dd = Math.hypot(dx, dz); if (dd < 0.9 && dd > 1e-4) { d.pos.x = sp.pos.x + dx / dd * 0.9; d.pos.z = sp.pos.z + dz / dd * 0.9; } }
   { const dx = d.pos.x - P.pos.x, dz = d.pos.z - P.pos.z, dd = Math.hypot(dx, dz); if (dd < 0.75 && dd > 1e-4) { d.pos.x = P.pos.x + dx / dd * 0.75; d.pos.z = P.pos.z + dz / dd * 0.75; } }
   const r = Math.hypot(d.pos.x, d.pos.z); if (r > 170) { d.pos.x *= 170 / r; d.pos.z *= 170 / r; dogWanderTarget(); }
-  // animation
-  d.phase += dt * (3 + d.vel * 1.6);
-  const run = clamp(d.vel / 6, 0, 1), walk = clamp(d.vel / 1.6, 0, 1);
-  const lying = d.state === 'sleep', sitting = d.state === 'sit';
-  // trot: diagonal pairs move together; joints fold while a paw is in the air
-  d.legs.forEach((l, i) => {
-    const p = d.phase + ((i === 0 || i === 3) ? 0 : Math.PI);
-    const s = Math.sin(p), lift = Math.max(0, Math.cos(p)) * Math.min(1, walk + run);
-    const amp = 0.32 * walk + 0.5 * run;
-    let u = l.base[0] - s * amp, lo = l.front ? l.base[1] + lift * 1.15 : l.base[1] - lift * 0.75;
-    if (lying) { u = l.front ? -1.45 : -0.9; lo = l.front ? 0.05 : 2.3; }
-    else if (sitting) { u = l.front ? 0.05 : -1.25; lo = l.front ? 0 : 2.35; }
-    l.up.rotation.x = lerp(l.up.rotation.x, u, Math.min(1, dt * 12));
-    l.low.rotation.x = lerp(l.low.rotation.x, lo, Math.min(1, dt * 12));
-    l.paw.rotation.x = -(l.up.rotation.x + l.low.rotation.x) * (lying ? 0.3 : 1);
-  });
-  const yb = lying ? -0.36 : sitting ? -0.12 : Math.abs(Math.sin(d.phase)) * 0.05 * run;
-  d.g.position.set(d.pos.x, H(d.pos.x, d.pos.z) + yb, d.pos.z);
+  // animation: the model's own walk, gallop and idle clips, blended by speed; lying down to sleep
+  const A = d.A, lying = d.state === 'sleep', sitting = d.state === 'sit';
+  const walkK = sstep(0.1, 0.8, d.vel), runK = sstep(2.6, 4.2, d.vel);
+  d.phase = (d.phase + dt * (runK > 0.5 ? d.vel / 2.6 : Math.max(d.vel, 0.5) / 1.05)) % 1;
+  d.idleT += dt;
+  d.lieT = lying ? Math.min(1, d.lieT + dt * 0.8) : Math.max(0, d.lieT - dt * 2.5);
+  const up = 1 - d.lieT;
+  const sniff = d.state === 'wander' && d.vel < 0.3 ? 1 : 0;
+  const w = (n, v, t) => { A[n].setEffectiveWeight(v); A[n].time = t; };
+  w('Idle', (1 - walkK) * up * (1 - sniff), d.idleT % A.Idle.getClip().duration);
+  w('Idle_2_HeadLow', (1 - walkK) * up * sniff, d.idleT % A.Idle_2_HeadLow.getClip().duration);
+  w('Walk', walkK * (1 - runK) * up, d.phase * A.Walk.getClip().duration);
+  w('Gallop', walkK * runK * up, d.phase * A.Gallop.getClip().duration);
+  // asleep she lies flat out on her side, breathing slowly
+  w('Death', d.lieT, A.Death.getClip().duration * (0.999 - 0.04 * (0.5 + 0.5 * Math.sin(G.time * 1.6)) * d.lieT));
+  d.mixer.update(0);
+  if (d.B.Tail2) d.B.Tail2.scale.setScalar(0.32);                  // bobbed tail
+  for (const s of ['L', 'R']) { const e = d.B['Ear2' + s]; if (e) e.rotateX(0.55); }   // ears tip over
+  d.g.position.set(d.pos.x, H(d.pos.x, d.pos.z) - (sitting ? 0.02 : 0), d.pos.z);
   d.g.rotation.y = d.yaw;
-  d.g.rotation.x = lerp(d.g.rotation.x, sitting ? -0.35 : 0, Math.min(1, dt * 6));
-  d.head.rotation.x = lerp(d.head.rotation.x, lying ? 0.5 : 0, Math.min(1, dt * 4));
-  d.head.position.y = lying ? 0.74 : 0.82;
-  d.tongue.visible = run > 0.4 || d.fatigue > 0.5;
 }
 function dogHud() {
   const d = dog, labels = { wander: 'wandering', toShade: 'looking for shade', sleep: 'napping in the shade', come: 'on her way', sit: 'by your side', chase: 'chasing a cassowary' };
@@ -607,13 +604,67 @@ function updateWaves(dt) {
     banner('Level ' + G.wave, 'More cassowaries are pushing in from the bush');
     grantBoomerangs(G.wave);
     sfx.wave();
+    levelFlash();
+    planDust();
   }
   const alive = cass.filter(c => c.state !== 'flee');
   // rank birds by how close they are to you
   alive.sort((a, b) => Math.hypot(a.pos.x - P.pos.x, a.pos.z - P.pos.z) - Math.hypot(b.pos.x - P.pos.x, b.pos.z - P.pos.z)).forEach((c, i) => c.rank = i);
-  const maxAlive = Math.min(3 + G.wave * 2, 28);
+  const maxAlive = maxBirds(G.wave);
   G.spawnT -= dt;
-  if (G.spawnT <= 0 && alive.length < maxAlive) { spawnCass(); G.spawnT = Math.max(2.5, 12 - G.wave * 1.2) * rr(0.7, 1.2); }
+  if (G.spawnT <= 0 && alive.length < maxAlive) { spawnCass(); G.spawnT = spawnGap(G.wave) * rr(0.7, 1.2); }
+}
+// the flock grows faster than the levels: 5, 7, 9, 12, 16, 23, 31, then 32 at most
+function maxBirds(L) { return Math.min(32, Math.round(1 + 4 * Math.pow(1.4, L - 1))); }
+function spawnGap(L) { return Math.max(1.4, 11 * Math.pow(0.8, L - 1)); }
+// a quick wash toward white when a new level starts
+function levelFlash() {
+  const f = $('fade'); f.style.transition = 'opacity .22s ease-out'; f.style.opacity = '0.45';
+  setTimeout(() => { f.style.transition = 'opacity .9s ease-in'; f.style.opacity = '0'; }, 260);
+}
+// from level 3, each level brings one dust spell, shorter than the level, thicker on later levels
+function planDust() {
+  if (G.wave < 3) { G.dustA = G.dustB = -1; return; }
+  G.dustA = rr(6, 22); G.dustB = G.dustA + rr(18, 34);
+  G.dustStr = Math.min(1, 0.45 + 0.15 * (G.wave - 3));
+}
+
+// ---------- time of day and dust: golden afternoon to level 3, sunset on 4, twilight on 5, moonlit night from 6
+const _c1 = new T.Color(), _c2 = new T.Color();
+const PAL = {
+  sun: ['#ffcf96', '#ff8a4a', '#8fa6e8'], sunI: [2.3, 1.55, 0.55],
+  sky: ['#ffe2bb', '#f2a27e', '#3c4c7c'], gnd: ['#8a5a34', '#6a3a2a', '#171824'], hemiI: [1.05, 0.85, 0.42],
+  amb: ['#ffc896', '#ff9a7a', '#7d8cc0'], ambI: [0.22, 0.18, 0.1],
+  fog: ['#e3b48c', '#c88267', '#182033'], dens: [0.0046, 0.0054, 0.0085], exp: [1.15, 1.1, 1.0],
+  dust: ['#cda57c', '#b07a5c', '#3c3a40'],
+};
+const pal3 = (arr, t, out) => t < 0.5 ? out.set(arr[0]).lerp(_c2.set(arr[1]), t * 2) : out.set(arr[1]).lerp(_c2.set(arr[2]), t * 2 - 1);
+const num3 = (arr, t) => t < 0.5 ? lerp(arr[0], arr[1], t * 2) : lerp(arr[1], arr[2], t * 2 - 1);
+function updateEnv(dt) {
+  const L = G.state === 'menu' ? 1 : G.wave;
+  const target = L <= 3 ? 0 : L === 4 ? 0.36 : L === 5 ? 0.7 : 1;
+  ENV.tod = lerp(ENV.tod, target, Math.min(1, dt * 0.09));
+  const t = ENV.tod;
+  ENV.dusk = sstep(0.05, 0.4, t) * (1 - sstep(0.65, 0.95, t));
+  ENV.night = sstep(0.55, 0.95, t);
+  // dust spell
+  const inDust = G.state === 'play' && G.dustA >= 0 && G.levelT > G.dustA && G.levelT < G.dustB;
+  ENV.dust = lerp(ENV.dust, inDust ? (G.dustStr || 0.5) : 0, Math.min(1, dt * 0.45));
+  // light: the sun sinks toward the horizon, then the moon takes over
+  SUN.set(-0.78, lerp(0.26, 0.035, sstep(0, 0.6, t)), -0.42).normalize();
+  ENV.light.copy(SUN).lerp(MOON, ENV.night).normalize();
+  const tc = t;
+  sun.color.copy(pal3(PAL.sun, tc, _c1)).convertSRGBToLinear(); sun.intensity = num3(PAL.sunI, tc) * (1 - 0.45 * ENV.dust);
+  hemi.color.copy(pal3(PAL.sky, tc, _c1)).convertSRGBToLinear(); hemi.groundColor.copy(pal3(PAL.gnd, tc, _c1)).convertSRGBToLinear(); hemi.intensity = num3(PAL.hemiI, tc);
+  amb.color.copy(pal3(PAL.amb, tc, _c1)).convertSRGBToLinear(); amb.intensity = num3(PAL.ambI, tc) + 0.12 * ENV.dust;
+  pal3(PAL.fog, tc, FOG); FOG.lerp(pal3(PAL.dust, tc, _c1), ENV.dust * 0.8);
+  scene.fog.color.copy(FOG); scene.background.copy(FOG);
+  scene.fog.density = num3(PAL.dens, tc) + ENV.dust * 0.034;
+  renderer.toneMappingExposure = num3(PAL.exp, tc);
+  const su = scene.userData.sky.material.uniforms;
+  su.horL.value.copy(FOG).convertSRGBToLinear().multiplyScalar(1.25);
+  su.dusk.value = ENV.dusk; su.night.value = ENV.night; su.haze.value = ENV.dust * 0.85;
+  if (scene.userData.glass) scene.userData.glass.emissiveIntensity = 0.08 + 1.1 * ENV.night + 0.5 * ENV.dusk;
 }
 
 // ---------- HUD per frame
@@ -716,10 +767,10 @@ function updateBoom(b, dt) {
       const hd = b.pos.distanceTo(c.headW), bd = b.pos.distanceTo(c.bodyW);
       if (hd < 0.4 || bd < 0.8) { b.vel.subVectors(b.pos, b.prev); hitCass(c, { vel: b.vel.clone().multiplyScalar(30) }, hd < 0.4, b.dmg - 1); dropBoom(b); return; }
     }
-    const g = H(b.pos.x, b.pos.z);
+    const g = groundAt(b.pos.x, b.pos.z, b.pos.y);
     if (b.pos.y < g + 0.15) { dropBoom(b); return; }
     for (const c of circles) { const dx = b.pos.x - c.x, dz = b.pos.z - c.z; if (dx * dx + dz * dz < (c.r + 0.15) ** 2 && b.pos.y - g < c.h) { sfx.thock(b.pos.x, b.pos.z); dropBoom(b); return; } }
-    for (const bx of boxes) if (bx.who !== 'player' && b.pos.x > bx.x0 && b.pos.x < bx.x1 && b.pos.z > bx.z0 && b.pos.z < bx.z1 && b.pos.y - g < bx.h) { dropBoom(b); return; }
+    for (const bx of boxes) if (bx.who !== 'player' && b.pos.x > bx.x0 && b.pos.x < bx.x1 && b.pos.z > bx.z0 && b.pos.z < bx.z1 && (bx.top !== undefined ? b.pos.y < bx.top : b.pos.y - g < bx.h)) { dropBoom(b); return; }
     if (b.t >= 1) {
       if (Math.hypot(b.pos.x - P.pos.x, b.pos.z - P.pos.z) < 3.2 && G.state === 'play') { b.state = 'pool'; b.g.visible = false; G.boomCarry++; tone({ f: 660, t: 0.1, g: 0.15 }); tone({ f: 990, t: 0.14, g: 0.13, delay: 0.07 }); toast('Caught it', '#ffb35a'); lastHeld = -1; hudBalls(); }
       else dropBoom(b);
@@ -728,7 +779,7 @@ function updateBoom(b, dt) {
   }
   if (b.state === 'loose') {
     b.vel.y -= 13 * dt; b.pos.addScaledVector(b.vel, dt);
-    const g = H(b.pos.x, b.pos.z);
+    const g = groundAt(b.pos.x, b.pos.z, b.pos.y);
     if (b.pos.y < g + 0.03) { b.pos.y = g + 0.03; b.vel.set(0, 0, 0); b.state = 'rest'; sfx.thock(b.pos.x, b.pos.z); b.g.rotation.set(0, rr(0, TAU), 0); b.m.rotation.set(0, 0, 0); }
     else { b.m.rotation.y += dt * 10; }
     pushOut(b.pos, 0.1, 'bird');

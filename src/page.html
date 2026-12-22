@@ -70,6 +70,9 @@ h1,h2,.num{font-family:var(--hand);font-weight:400;letter-spacing:-.02em}
 #bmn{font-size:48px;line-height:.85;color:#ffb35a}#bmi{display:block;font:16px/1.1 var(--hand);color:#fff1da}
 .keys kbd{font:17px var(--hand);padding:2px 9px;border-radius:5px;background:#f6ead3;color:#6e5e4c;box-shadow:2px 2px 0 #988b7b;white-space:nowrap;justify-self:start;transform:rotate(-4deg)}
 .btn{pointer-events:auto;font:28px var(--hand);color:#fff7ea;background:#e07a3c;border:0;border-radius:6px;padding:10px 34px;min-height:52px;cursor:pointer;box-shadow:4px 4px 0 #8f4a22;transform:rotate(-2deg);transition:transform .15s,box-shadow .15s}
+.qb{pointer-events:auto;font:18px var(--hand);color:#5a3a22;background:#f3e6c8;border:2px solid #c9a46a;border-radius:5px;padding:2px 12px;cursor:pointer}
+.qb:hover{background:#f8eed8}
+#fade{position:fixed;inset:0;background:#fffaf0;opacity:0;pointer-events:none;z-index:5}
 .btn:hover{background:#ea8a4c;transform:rotate(-2deg) scale(1.05)}
 .btn:focus-visible{outline:3px solid #fff;outline-offset:3px}
 .btn:active{transform:rotate(-2deg) translate(3px,3px);box-shadow:1px 1px 0 #8f4a22}
@@ -129,6 +132,7 @@ h1,h2,.num{font-family:var(--hand);font-weight:400;letter-spacing:-.02em}
 <div id="touch"><div id="tl"><div id="knob"><b></b></div></div><div id="tr"></div>
   <button class="tb" id="tthrow" type="button">Throw</button><button class="tb" id="twhistle" type="button">Whistle</button><button class="tb" id="tjump" type="button">Jump</button><button class="tb" id="tswitch" type="button">Switch</button></div>
 
+<div id="fade"></div>
 <div class="ov" id="start">
   <div class="card">
     <h1>Cassowary Country</h1>
@@ -148,6 +152,7 @@ h1,h2,.num{font-family:var(--hand);font-weight:400;letter-spacing:-.02em}
     </div>
     <p class="fine">The bar over a bird's head shows how worked up it is. Watch for the crouch and the hiss: that's a kick coming. Step aside or hit it first. A ball to the head stuns longer.</p>
     <button class="btn" id="go" type="button">Start</button>
+    <p class="fine" style="margin-top:12px">Graphics: <button class="qb" id="quality" type="button">Auto</button> <span id="qnote"></span></p>
     <p class="fine" style="margin-top:12px">Cassowaries are endangered. Here they only get a fright, never hurt.</p>
   </div>
 </div>

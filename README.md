@@ -6,10 +6,11 @@ balls, a few boomerangs and Blue, your Australian Shepherd. One kick and it's ov
 **Play it at https://karavayki.github.io/cassowary-country/** (desktop with mouse and keyboard
 is best; phones and tablets get on-screen controls).
 
-![The farmer walking through long dry grass toward the homestead, Blue close by and two cassowaries ahead, golden-hour light](docs/screenshot.png)
+![The farmer and Blue in the long dry grass in front of a Queenslander homestead with a striped curved verandah roof, golden-hour light](docs/screenshot.png)
 
 A soft, cel-shaded 3D game written with [three.js](https://threejs.org/). The whole game is one
-static HTML page with no build tools, servers or downloads beyond three.js itself.
+static HTML page (the two character models are embedded in it) with no servers or downloads
+beyond three.js itself.
 
 ## How to play
 
@@ -34,6 +35,12 @@ balls and boomerangs off them to shoo them back into the scrub.
   she finds a shady bush or tree for a nap, and she only gets her speed back if you leave her
   undisturbed for a while.
 - **The sheep and the dog are safe.** Cassowaries never harm them. You are another matter.
+- **The flock grows fast.** A new level starts every minute, with a quick flash of light. The
+  most birds on the farm at once grows faster than the levels: 5, 7, 9, 12, 16, 23, 31, then 32.
+- **Dust, dusk and night.** From level 3 a dust storm rolls through for part of each level and
+  hides everything beyond a few dozen metres, thicker each time. Level 4 is sunset, level 5
+  twilight, and from level 6 it's a moonlit night. At night the farmer carries a torch in the
+  left hand, a narrow strong beam that points where you look.
 - **One kick ends the run.** A bird about to kick crouches, lifts a leg and hisses. Step aside,
   back off or hit it first. A ball to the head stuns longer. The bar over a bird's head shows
   how worked up it is.
@@ -74,15 +81,19 @@ three.js r128 and two Google Fonts load from public CDNs, so you need to be onli
 | File | What's in it |
 |---|---|
 | `src/page.html` | Page, menus, HUD and their styles |
+| `vendor/GLTFLoader.js` | three.js r128's glTF loader (MIT) |
+| `assets/farmer.glb`, `assets/dog.glb` | The two rigged, animated character models, embedded as base64 |
+| `src/00-assets.js` | Decodes the two models, then starts the game |
 | `src/01-world.js` | Renderer, cel shading, sky, light, terrain, collision helpers |
 | `src/02-farm.js` | Homestead, shed, tank, windmill, clothesline, paddock fence, gum trees, bush, grass |
 | `src/03-creatures.js` | Tennis balls, sheep, cassowary and Blue models, boomerangs, first-person arm |
-| `src/04-farmer.js` | The farmer model and its walk, jump and throw animations |
+| `src/04-farmer.js` | The farmer: model, clothes, hat, clip blending, throws and the night torch |
 | `src/05-gameplay.js` | Sound, rules, cassowary behaviour, ball and boomerang physics, Blue, levels, HUD |
 | `src/06-main.js` | Input, player movement, cameras, menus and the main loop |
 
-Everything is made in code: models from simple shapes, textures painted on canvases, and all
-sounds synthesised with the Web Audio API. There are no image, model or audio files.
+Everything else is made in code: the farm, the cassowaries and the sheep from simple shapes,
+textures painted on canvases, and all sounds synthesised with the Web Audio API. There are no
+image or audio files.
 
 Some of the techniques:
 
@@ -96,17 +107,29 @@ Some of the techniques:
   a tree trunk never blocks your view of the farmer.
 - **Throws that land on the crosshair.** The game finds where the crosshair meets the ground (or
   a cassowary) and solves a simple ballistic arc from the farmer's hand to that point.
-- **A farmer with real joints.** The farmer is one skinned mesh on a small skeleton (hips, spine,
-  chest, neck, head, and thigh, shin, foot, upper arm, forearm and hand on each side), built from
-  lathed and tubed shapes in code. The walk cycle bends the knee through each swing, lands heel
-  first and rolls onto the toe, with hip sway, a counter-twist in the shoulders and swinging arms.
-  It blends into a run, an air pose, a landing dip and an idle breathing pose.
-- **Blue trots.** Her legs have two joints and round white paws, and she moves her legs in
-  diagonal pairs like a real trotting dog.
+- **Rigged characters.** The farmer and Blue are rigged, animated models (see Credits). The
+  farmer's idle, walk, run and death clips are blended by speed and kept in step; the overhand
+  and side-arm throws are layered on top by turning the arm bones. Blue blends idle, sniffing,
+  walk and gallop clips, and lies down flat on her side to sleep. Their clothes and coat are
+  painted by the toon shader from each model's own rest-pose coordinates: a checked work shirt,
+  and a blue merle coat with copper legs and a bobbed tail. The farmer wears an Akubra-style hat
+  built in code.
+- **A Queenslander homestead.** The farmhouse stands on stumps behind a battened skirt, with
+  weatherboard walls made of real overlapping boards, a steep corrugated-iron gable roof and a
+  curved (bullnose) verandah roof in red and cream stripes. You can climb the front stairs and
+  walk the verandah. Its many small parts are merged into a few meshes when the page loads.
+- **A camera that never sees through walls.** The over-the-shoulder camera casts a ray back from
+  the farmer and stops short of any wall or roof in the way.
 - **Solid bodies.** You bump into Blue, the sheep, the cassowaries, rocks and fallen logs instead
   of walking through them.
 - **Land that rolls.** Near the homestead the ground is almost flat. Further out it rises into
-  ridges, dips into gullies and gets lumpier, so the far paddocks feel like open bush.
+  ridges, dips into gullies and gets lumpier, with thickets of tall scrub and rock outcrops.
+  Every bush and outcrop out there keeps a gap of at least two metres from its neighbours, so
+  there is always a way through.
+- **Graphics settings.** The start screen has a Graphics button: Auto, High, Medium or Low. Auto
+  guesses from the graphics chip and drops a level if frames stay slow. Low draws at about 60%
+  resolution (scaled up), with no shadows and fewer grass tufts, for older laptops. Trees are
+  drawn in patches so the ones out of view are skipped, and far trees use lighter leaves.
 - **Even spacing.** Each cassowary is pushed away from the others and gently pulled into the
   farm. With few birds they stay far apart near the edge; as more arrive they are squeezed
   closer to you, and closeness is what makes them angry.
@@ -119,7 +142,8 @@ Some of the techniques:
 
 `tests/smoke.mjs` builds the page, opens it in headless Chromium and plays through the rules by
 stepping the game loop: throwing and picking up a ball, the house store, hitting a cassowary,
-whistling for Blue, getting and throwing a boomerang, and being kicked. It fails on any broken
+whistling for Blue, climbing onto the verandah, the growing flock, getting and throwing a
+boomerang, and being kicked. It fails on any broken
 rule or page error and saves screenshots to `smoke-shots/`. GitHub Actions runs it on every push.
 
 ## Hosting on GitHub Pages
@@ -135,7 +159,15 @@ The look and feel (soft cel shading, swaying grass, cream paper-card menus) was 
 [Summer Afternoon](https://summer-afternoon.vlucendo.com/) by Vicente Lucendo. No code, shaders,
 models, textures or sounds were copied from it; everything here was written from scratch.
 
-- [three.js](https://threejs.org/) r128 (MIT licence), loaded from cdnjs.
+- [three.js](https://threejs.org/) r128 (MIT licence), loaded from cdnjs; its glTF loader is
+  included in `vendor/`.
+- The farmer and Blue are models by [Quaternius](https://quaternius.com/), released under
+  [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) (public domain): the
+  "Adventurer" character and the "Husky" from the animated animal pack, taken from the CC0
+  copies in the [@netforge/asset-library-files](https://www.npmjs.com/package/@netforge/asset-library-files)
+  npm package, then trimmed (no backpack, fewer clips), resampled and quantized with
+  [glTF-Transform](https://gltf-transform.dev/). CC0 asks for no credit; we give it anyway.
+  See `assets/README.md`.
 - Fonts: [Patrick Hand](https://fonts.google.com/specimen/Patrick+Hand) and
   [Barlow](https://fonts.google.com/specimen/Barlow) (SIL Open Font Licence), from Google Fonts.
 
