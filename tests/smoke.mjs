@@ -154,6 +154,9 @@ const blueSelf = await p.evaluate(() => {
   const st = w.dog.state; c.alive = false; w.cass.length = 0; return st;
 });
 check(blueSelf === 'chase', 'at level 5 Blue chases a bird closing in on the farmer by herself');
+const rested = await p.evaluate(() => { const w = window.__game; w.dog.pos.set(w.P.pos.x + 60, 0, w.P.pos.z + 50); w.dog.state = 'wander'; w.dog.fatigue = 1; w.dog.t = 0;
+  let t = 0; for (; t < 120 && w.dog.fatigue > 0.02; t += 1 / 30) { w.G.levelT = 1; w.tick(1 / 30); } return t; });
+check(rested < 30, 'at level 5 a worn-out Blue is fresh again quickly (' + rested.toFixed(0) + ' s; about 33 s at level 1)');
 
 // two quick staff hits make a charging bird give up and run
 await p.evaluate(() => { const w = window.__game; w.switchWeapon('staff'); w.dog.pos.set(150, 0, 150); w.dog.state = 'sleep'; });
@@ -175,6 +178,9 @@ await p.evaluate(() => { const w = window.__game; w.dog.pos.set(150, 0, 150); w.
 await sim(5);
 s = await state();
 check(s.st === 'over' && await p.isVisible('#over'), 'a single kick ends the game');
+const lie = await p.evaluate(() => { const w = window.__game, T = window.THREE, f = w.farmer; f.root.updateMatrixWorld(true);
+  const g = f.root.position.y, head = f.B.Head.getWorldPosition(new T.Vector3()).y - g, hips = f.B.Hips.getWorldPosition(new T.Vector3()).y - g; return [head, hips]; });
+check(lie[0] < 0.4 && lie[1] > -0.1, 'after the kick the farmer lies on the ground, not sunk upright (head ' + lie[0].toFixed(2) + ' m, hips ' + lie[1].toFixed(2) + ' m)');
 await shot('04-over');
 
 check(errors.length === 0, 'no page errors' + (errors.length ? ': ' + errors.join(' | ') : ''));

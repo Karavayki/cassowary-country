@@ -511,6 +511,11 @@ function updateSheep(s, dt) {
 
 // ---------- Blue
 const DOG_FAST = 11.5;
+// From level 5 up she is clearly more proactive, more so each level until level 10: she looks in on
+// the farmer far more often and stays by him longer, steps in on her own over a wider area so the
+// whistle matters less, tires less from each run, gets her strength back much faster (even while
+// awake) and needs fewer, shorter naps.
+function dogPro() { return G.state === 'play' && G.wave >= 5 ? clamp(0.35 + (G.wave - 5) * 0.13, 0, 1) : 0; }
 function dogSpeed() { return Math.max(2.6, DOG_FAST * (1 - 0.75 * dog.fatigue)); }
 function dogWanderTarget() { const a = rnd() * TAU, r = rr(10, 70); dog.tgt.set(Math.cos(a) * r, 0, Math.sin(a) * r); }
 function nearestShade() {
@@ -539,7 +544,7 @@ function whistle() {
   dog.lastWhistle = G.time;
   sfx.whistle();
   const wasSleeping = dog.state === 'sleep';
-  dog.fatigue = Math.min(1, dog.fatigue + (wasSleeping ? 0.12 : 0.2));
+  dog.fatigue = Math.min(1, dog.fatigue + (wasSleeping ? 0.12 : 0.2) * (1 - 0.5 * dogPro()));
   dog.state = 'come'; dog.t = 0; dog.prey = null; dog.zzz.visible = false; dog.checking = false;
   setTimeout(() => sfx.happyBark(dog.pos.x, dog.pos.z), wasSleeping ? 750 : 450);
 }
@@ -557,13 +562,15 @@ function updateDog(dt) {
   // From level 3 up Blue grows more watchful, a little more each level until level 8: she wakes from
   // her naps on her own, drops by now and then to check on the farmer, and goes for any bird that is
   // closing in to attack him without waiting for the whistle. Levels 1 and 2 are unchanged.
-  const help = G.state === 'play' ? clamp((G.wave - 2) / 6, 0, 1) : 0;
-  if (help > 0 && d.state !== 'chase' && d.fatigue < 0.9) {
-    const atk = attackerNear(6 + 10 * help), reach = 25 + 45 * help;
+  const help = G.state === 'play' ? clamp((G.wave - 2) / 6, 0, 1) : 0, pro = dogPro();
+  // awake, a fit working dog gets her breath back as she goes
+  if (pro > 0 && d.state !== 'sleep' && d.state !== 'chase') d.fatigue = Math.max(0, d.fatigue - dt * 0.012 * pro);
+  if (help > 0 && d.state !== 'chase' && d.fatigue < 0.9 + 0.08 * pro) {
+    const atk = attackerNear(6 + 10 * help + 6 * pro), reach = 25 + 45 * help + 30 * pro;
     if (atk && pd < reach) {
       // asleep, she has to hear it first: the higher the level, the lighter she sleeps
       const heard = d.state !== 'sleep' || rnd() < dt * (0.5 + 2.5 * help);
-      if (heard) { d.zzz.visible = false; d.fatigue = Math.min(1, d.fatigue + 0.06); d.checking = false; dogCharge(d, atk); }
+      if (heard) { d.zzz.visible = false; d.fatigue = Math.min(1, d.fatigue + 0.06 * (1 - 0.6 * pro)); d.checking = false; dogCharge(d, atk); }
     }
   }
   switch (d.state) {
@@ -571,11 +578,11 @@ function updateDog(dt) {
       want = 1.6;
       if (Math.hypot(tx - d.pos.x, tz - d.pos.z) < 2 || d.t > 14) { dogWanderTarget(); d.t = 0; }
       // tired dogs look for shade
-      if (d.fatigue > 0.18) { const s = nearestShade(); if (s) { d.state = 'toShade'; d.tgt.set(s.x, 0, s.z); d.t = 0; } }
+      if (d.fatigue > 0.18 + 0.32 * pro) { const s = nearestShade(); if (s) { d.state = 'toShade'; d.tgt.set(s.x, 0, s.z); d.t = 0; } }
       // she'll still go for a bird that wanders right past her
       const c = threatNear(d.pos.x, d.pos.z, 9); if (c) { dogCharge(d, c); break; }
       // on higher levels she trots over now and then to see how the farmer is getting on
-      if (help > 0 && d.t > 3 && pd > 10 && rnd() < dt * 0.05 * help) { d.state = 'come'; d.checking = true; d.t = 0; }
+      if (help > 0 && d.t > 3 && pd > 10 && rnd() < dt * (0.05 * help + 0.15 * pro)) { d.state = 'come'; d.checking = true; d.t = 0; }
       break;
     }
     case 'toShade': {
@@ -591,11 +598,11 @@ function updateDog(dt) {
       if (pd < 9) {
         // disturbed: she gets up and trots off somewhere else
         d.zzz.visible = false; d.state = 'wander'; d.t = 0; dogWanderTarget();
-      } else if (d.sleepT > 4) {
-        d.fatigue = Math.max(0, d.fatigue - dt * 0.035);
+      } else if (d.sleepT > 4 * (1 - 0.5 * pro)) {
+        d.fatigue = Math.max(0, d.fatigue - dt * 0.035 * (1 + 2.5 * pro));
         if (d.fatigue <= 0) { d.zzz.visible = false; d.state = 'wander'; d.t = 0; dogWanderTarget(); }
         // a lighter sleeper on higher levels: she wakes of her own accord and goes to check on him
-        else if (help > 0 && d.sleepT > 8 && rnd() < dt * 0.06 * help) { d.zzz.visible = false; d.state = 'come'; d.checking = true; d.t = 0; }
+        else if (help > 0 && d.sleepT > 8 && rnd() < dt * (0.06 * help + 0.1 * pro)) { d.zzz.visible = false; d.state = 'come'; d.checking = true; d.t = 0; }
       }
       break;
     }
@@ -603,7 +610,7 @@ function updateDog(dt) {
       tx = P.pos.x; tz = P.pos.z; want = d.checking ? Math.min(sp, 3.2) : sp;   // a visit is a trot, a whistle a run
       const c = threatNear(P.pos.x, P.pos.z, 26);
       if (c && (pd < 12 || Math.hypot(c.pos.x - d.pos.x, c.pos.z - d.pos.z) < 12)) { dogCharge(d, c); }
-      else if (pd < 3.4) { d.state = 'sit'; d.t = 0; d.bored = rr(4, 8); d.vel = Math.min(d.vel, 1.2); d.checking = false; }
+      else if (pd < 3.4) { d.state = 'sit'; d.t = 0; d.bored = rr(4, 8) + rr(4, 10) * dogPro(); d.vel = Math.min(d.vel, 1.2); d.checking = false; }
       break;
     }
     case 'sit': {
@@ -653,7 +660,7 @@ function updateDog(dt) {
   // asleep she lies flat out on her side, breathing slowly
   w('Death', d.lieT, A.Death.getClip().duration * (0.999 - 0.04 * (0.5 + 0.5 * Math.sin(G.time * 1.6)) * d.lieT));
   for (const [b, q, sc] of d.rest) { b.quaternion.copy(q); b.scale.copy(sc); }
-  d.mixer.update(0);
+  freshMix(d.mixer);
   if (d.B.Tail2) d.B.Tail2.scale.setScalar(0.32);                  // bobbed tail
   // Aussie ears: smaller, high-set triangles that break forward and fold over at the tips
   for (const s of ['L', 'R']) { const e1 = d.B['Ear1' + s], e2 = d.B['Ear2' + s], e3 = d.B['Ear3' + s]; if (e1) e1.scale.setScalar(0.8); if (e2) e2.rotateX(0.95); if (e3) e3.rotateX(0.45); }
@@ -809,9 +816,22 @@ function hudFrame(dt) {
     const d = Math.hypot(dx, dz); if (d < wd) { wd = d; nw = c; }
   }
   navRow('warn', nw && nw.pos);
-  // the little compass at the top right: the way to the three nearest cassowaries, relative to where
-  // the farmer faces; the nearest drawn boldest, the next two thinner and fainter
+  // the little compass: the way to the three nearest cassowaries, relative to where the farmer
+  // faces; the nearest drawn boldest, the next two thinner and fainter. It floats just above the
+  // farmer's head in the over-the-shoulder view, and just above the crosshair in first person.
   {
+    const W = innerWidth, Hh = innerHeight, R = 40;
+    let cx = W / 2, cy = Hh / 2 - 32 - 8 - R;
+    if (!G.fp) {
+      farmer.B.Head.getWorldPosition(_cmpV); _cmpV.y += 0.42; _cmpV.project(camera);
+      if (_cmpV.z < 1) { cx = (_cmpV.x * 0.5 + 0.5) * W; cy = (-_cmpV.y * 0.5 + 0.5) * Hh - R - 4; }
+    }
+    cx = clamp(cx, R + 6, W - R - 6); cy = clamp(cy, R + 70, Hh - R - 6);
+    // follow smoothly so the walking bob of his head doesn't shake it; jump when the view switches
+    const jump = cmpFp !== G.fp || cmpX < 0; cmpFp = G.fp;
+    cmpX = jump ? cx : lerp(cmpX, cx, Math.min(1, dt * 10)); cmpY = jump ? cy : lerp(cmpY, cy, Math.min(1, dt * 10));
+    const px = Math.round(cmpX - R) + 'px,' + Math.round(cmpY - R) + 'px';
+    if (px !== cmpPos) { cmpPos = px; $('cmp').style.transform = 'translate(' + px + ')'; }
     const near3 = cass.filter(c => c.alive && c.state !== 'flee').map(c => [c, Math.hypot(c.pos.x - P.pos.x, c.pos.z - P.pos.z)]).sort((a, b) => a[1] - b[1]).slice(0, 3);
     const key = near3.map(([c, d]) => { const dx = c.pos.x - P.pos.x, dz = c.pos.z - P.pos.z; return Math.round(Math.atan2(Math.cos(P.yaw) * dx - Math.sin(P.yaw) * dz, -Math.sin(P.yaw) * dx - Math.cos(P.yaw) * dz) * 30) + ':' + Math.round(d); }).join('|');
     if (key !== cmpKey) {
@@ -839,7 +859,8 @@ function hudFrame(dt) {
 
 const STORE_PT = { x: HOUSE.x, z: HOUSE.z };
 const navEls = {};
-let cmpKey = '';
+let cmpKey = '', cmpPos = '', cmpX = -1, cmpY = -1, cmpFp = false;
+const _cmpV = new V3();
 function navRow(k, pt) {
   let e = navEls[k];
   if (!e) { const r = $('nv-' + k); e = navEls[k] = { r, ar: r.querySelector('.ar'), dm: r.querySelector('.dm'), last: '' }; }

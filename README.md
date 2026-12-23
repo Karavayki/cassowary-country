@@ -45,7 +45,8 @@ balls and boomerangs off them to shoo them back into the scrub.
 - **Where everything is.** A column at the right edge of the screen shows the way and the
   distance to the nearest loose ball, the nearest dropped boomerang, the house, the nearest
   cassowary and Blue. A flashing red row warns you when a bird is chasing you from behind. A
-  small compass at the top right points to the three nearest cassowaries: the nearest is the
+  small compass floats just above the farmer's head (or above the crosshair in first person) and
+  points to the three nearest cassowaries: the nearest is the
   boldest line, the others thinner and fainter, and a line turns red while its bird is charging.
 - **Blue the sheepdog.** The birds are afraid of Blue and never kick her. Whistle and she comes
   running (stopping a couple of yards short of you), then chases the nearest cassowary off the farm. She has a short attention span and
@@ -53,7 +54,10 @@ balls and boomerangs off them to shoo them back into the scrub.
   she finds a shady tree for a nap, and she only gets her speed back if you leave her
   undisturbed for a while. From level 3 she grows more helpful, a little more each level: she
   wakes from her naps on her own more often, trots over now and then to check on you, and goes
-  after a bird that gets close to kicking distance without waiting for the whistle.
+  after a bird that gets close to kicking distance without waiting for the whistle. From level 5
+  she is clearly more of a partner: she looks in on you more often and stays longer, steps in on
+  her own from farther off so you need the whistle less, tires less from each run, and gets her
+  strength back about twice as fast with fewer naps.
 - **The sheep and the dog are safe.** Cassowaries never harm them. You are another matter.
 - **Rivals.** When two birds close in on you together, one of them sometimes loses heart and
   walks back twenty-odd metres before it tries again.
@@ -182,7 +186,8 @@ Some of the techniques:
 stepping the game loop: throwing and picking up a ball, the house store, hitting a cassowary,
 whistling for Blue, climbing onto the verandah, the growing flock, getting and throwing a
 boomerang, the staff and its two-hit rule, Blue stepping in by herself at level 5, the torch
-barrel lining up with its beam, and being kicked. It fails on any broken
+barrel lining up with its beam, Blue's quicker recovery at level 5, and being kicked (the
+farmer has to end up lying on the ground). It fails on any broken
 rule or page error and saves screenshots to `smoke-shots/`. GitHub Actions runs it on every push.
 
 ## Hosting on GitHub Pages

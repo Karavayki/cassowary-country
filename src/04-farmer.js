@@ -84,6 +84,20 @@ const farmer = (() => {
 // whatever pose the clips put it in.
 const _fq = new T.Quaternion(), _fq2 = new T.Quaternion(), _fq3 = new T.Quaternion(), _fax = new V3();
 const _ank = new V3();
+// three.js skips writing a bone whose animated value is the same as last frame. We put every bone
+// back to its rest pose before mixing (so arm and torso turns never pile up), so a held pose, like
+// the farmer lying still after a kick, would be skipped and spring back to standing. Spoil the
+// mixer's memory of last frame so it always writes the pose.
+function freshMix(mixer) {
+  // (r128 buffer layout: [incoming | accu0 | accu1 | original | ...]; this update writes the other slot)
+  const cur = mixer._accuIndex, nxt = cur ^ 1;
+  for (const b of mixer._bindings) {
+    const n = b.valueSize, buf = b.buffer;
+    buf.copyWithin(n + nxt * n, 3 * n, 4 * n);     // the slot being written starts from the bind pose
+    buf.fill(NaN, n + cur * n, n + cur * n + n);   // and never matches the one it is compared with
+  }
+  mixer.update(0);
+}
 function turnBone(bone, ax, ay, az, angle) {
   if (!angle) return;
   farmer.root.getWorldQuaternion(_fq3);
@@ -95,6 +109,7 @@ function turnBone(bone, ax, ay, az, angle) {
   bone.updateMatrixWorld(true);
 }
 
+const DEATH_LIE = 0.78;   // seconds into the death clip where the farmer lies flattest
 function animateFarmer(dt, speed) {
   const f = farmer, A = f.A;
   const air = !P.ground && G.state === 'play';
@@ -110,9 +125,10 @@ function animateFarmer(dt, speed) {
   set('Idle', (1 - walkK) * (1 - f.air) * live, f.idleT % A.Idle.getClip().duration);
   set('Walk', walkK * (1 - runK) * (1 - f.air) * live, f.phase * A.Walk.getClip().duration);
   set('Run', (walkK * runK * (1 - f.air) + f.air) * live, (f.air > 0.5 ? 0.3 : f.phase) * A.Run.getClip().duration);
-  set('Death', fall, fall * A.Death.getClip().duration * 0.98);
+  // the death clip lays him flat about three quarters of the way through; hold him there
+  set('Death', fall, fall * DEATH_LIE);
   for (const [b, q] of f.rest) b.quaternion.copy(q);
-  f.mixer.update(0);
+  freshMix(f.mixer);
   if (f.ankles.length) {
     f.model.updateMatrixWorld(true);
     for (const k of f.ankles) { const w = k.leg.localToWorld(_ank.copy(k.off)); k.foot.parent.worldToLocal(w); k.foot.position.copy(w); }

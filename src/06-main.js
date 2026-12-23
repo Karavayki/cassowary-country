@@ -275,7 +275,7 @@ function tick(dt) {
     const away = Math.atan2(P.pos.x - c.pos.x, P.pos.z - c.pos.z);
     const k = Math.min(1, G.dieT * 2.5);
     P.pos.x += Math.sin(away) * (1 - k) * 6 * dt; P.pos.z += Math.cos(away) * (1 - k) * 6 * dt;
-    P.pos.y = H(P.pos.x, P.pos.z);
+    P.pos.y = groundAt(P.pos.x, P.pos.z, P.pos.y, true);   // on the verandah he falls on the deck, not under it
     farmer.fall = k; farmer.yaw = away + Math.PI;
     if (G.fp) { camera.position.set(P.pos.x, P.pos.y + lerp(1.65, 0.35, k), P.pos.z); camera.rotation.set(lerp(P.pitch, 0.5, k), P.yaw + k * 0.4, k * 0.9); }
     else { P.pitch = lerp(P.pitch, -0.45, dt * 2); placeCamera(dt, 0); }
