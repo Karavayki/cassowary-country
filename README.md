@@ -1,10 +1,10 @@
 # Cassowary Country
 
-Defend a little sheep farm in the Australian bush from cassowaries, armed with twenty tennis
-balls, a few boomerangs and Blue, your Australian Shepherd. One kick and it's over.
-
 **Play it at https://karavayki.github.io/cassowary-country/** (desktop with mouse and keyboard
 is best; phones and tablets get on-screen controls).
+
+Defend a little sheep farm in the Australian bush from cassowaries, armed with twenty tennis
+balls, a few boomerangs and Blue, your Australian Shepherd. One kick and it's over.
 
 ![The farmer and Blue in the long dry grass in front of a Queenslander homestead with a striped curved verandah roof, golden-hour light](docs/screenshot.png)
 
