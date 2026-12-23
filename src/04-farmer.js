@@ -56,7 +56,9 @@ const farmer = (() => {
     const head = new T.Mesh(new T.CylinderGeometry(0.045, 0.034, 0.07, 12), new T.MeshStandardMaterial({ color: col('#c9a23a'), noBlinds: true })); head.rotation.x = Math.PI / 2; head.position.z = 0.17; torchMesh.add(head);
     const lens = new T.Mesh(new T.CircleGeometry(0.04, 12), new T.MeshBasicMaterial({ color: 0xfff6d8 })); lens.position.z = 0.206; torchMesh.add(lens); }
   torchMesh.visible = false;
-  const torchAt = ride(B.WristL, torchMesh, 0, -0.06, 0.03);
+  // the hand only gives the torch its position; the barrel is aimed in world space every frame, so
+  // the armature's uneven scale can never skew it away from the beam
+  const torchAt = ride(B.WristL, new T.Object3D(), 0, -0.06, 0.03); scene.add(torchMesh);
   const torch = new T.SpotLight(col('#fff1d0'), 0, 60, 0.21, 0.4, 1.1); torch.castShadow = false;
   scene.add(torch, torch.target);
   const beamGeo = new T.ConeGeometry(Math.tan(0.21) * 30, 30, 20, 1, true); beamGeo.translate(0, -15, 0); beamGeo.rotateX(-Math.PI / 2);
@@ -119,7 +121,7 @@ function animateFarmer(dt, speed) {
   f.root.rotation.set(0, f.yaw, 0);
   f.land = Math.max(0, f.land - dt * 3.5);
   f.root.updateMatrixWorld(true);
-  if (fall > 0) { f.hBall.visible = f.hBoom.visible = false; return; }
+  if (fall > 0) { f.hBall.visible = f.hBoom.visible = false; staffMesh.visible = false; return; }
   // throws layered over the gait
   const B = f.B, boom = G.weapon === 'boom';
   const ease = x => 1 - Math.pow(1 - x, 3);
@@ -129,7 +131,8 @@ function animateFarmer(dt, speed) {
   f.throwK = lerp(f.throwK, throwing ? 1 : 0, Math.min(1, dt * (throwing ? 18 : 6)));
   const k = f.throwK;
   if (k > 0.01) {
-    if (!boom) {
+    if (G.weapon === 'staff') { /* the staff has its own arm poses */ }
+    else if (!boom) {
       // overhand: the arm comes up and back while you charge, then whips forward and down
       const sh = G.charging ? lerp(0.6, 2.5, ch) : lerp(2.5, -1.1, t);
       const el = G.charging ? lerp(0.3, 1.5, ch) : lerp(1.5, 0.1, t);
@@ -147,6 +150,8 @@ function animateFarmer(dt, speed) {
       turnBone(B.LowerArmR, 0, 1, 0, 0.3 * k);
     }
   }
+  // the fighting staff: held two-handed across the body, and swung through the current move
+  updateStaffPose(f, dt);
   // at night the left arm holds the torch out in front, aimed where you look
   f.torchK = lerp(f.torchK, ENV.night > 0.45 ? 1 : 0, Math.min(1, dt * 3));
   if (f.torchK > 0.01) turnBone(B.UpperArmL, 1, 0, 0, -(1.3 + P.pitch * 0.8) * f.torchK);
@@ -154,12 +159,82 @@ function animateFarmer(dt, speed) {
   // look where you aim a little
   turnBone(B.Neck, 1, 0, 0, clamp(-P.pitch * 0.3, -0.22, 0.22));
   const justThrew = G.throwAnim > 0.15 && G.throwAnim < 1;
-  f.hBall.visible = !boom && G.carry > 0 && !justThrew;
+  f.hBall.visible = G.weapon === 'ball' && G.carry > 0 && !justThrew;
   f.hBoom.visible = boom && G.boomCarry > 0 && !justThrew;
+}
+// a 1.8 m hardwood staff with worn, darker grips and brass-bound ends
+const STAFF_L = 1.8;
+const staffMesh = (() => {
+  const L = [], wood = col('#7a5232'), grip = col('#3e2a1a'), brass = col('#b48a3a');
+  L.push({ g: new T.CylinderGeometry(0.019, 0.022, STAFF_L, 8), c: wood });
+  for (const y of [-0.25, 0.2]) L.push({ g: new T.CylinderGeometry(0.024, 0.024, 0.22, 8), m: M4(new V3(0, y, 0)), c: grip });
+  for (const s of [-1, 1]) L.push({ g: new T.CylinderGeometry(0.023, 0.023, 0.06, 8), m: M4(new V3(0, s * (STAFF_L / 2 - 0.03), 0)), c: brass });
+  const m = new T.Mesh(merge(L), new T.MeshStandardMaterial({ vertexColors: true, noBlinds: true, roughness: 0.7 }));
+  m.castShadow = true; m.visible = false; scene.add(m); return m;
+})();
+// two-bone reach: bend the elbow so the wrist can be the right distance from the shoulder, then
+// swing the upper arm so the wrist lands on the target (all in world space, run twice to settle)
+const _ks = new V3(), _ke = new V3(), _kw = new V3(), _ka = new V3(), _kb = new V3(), _kn = new V3(), _kq = new T.Quaternion(), _kp = new T.Quaternion(), _kc = new T.Quaternion();
+function worldTurn(bone, q) { bone.parent.getWorldQuaternion(_kp); bone.getWorldQuaternion(_kc); bone.quaternion.copy(_kp.invert().multiply(q).multiply(_kc)); bone.updateMatrixWorld(true); }
+function reachArm(up, low, wr, target, hint) {
+  for (let it = 0; it < 2; it++) {
+    up.getWorldPosition(_ks); low.getWorldPosition(_ke); wr.getWorldPosition(_kw);
+    const la = _ks.distanceTo(_ke), lb = _ke.distanceTo(_kw);
+    const d = clamp(_ks.distanceTo(target), Math.abs(la - lb) + 0.01, la + lb - 0.01);
+    _ka.subVectors(_ks, _ke); _kb.subVectors(_kw, _ke);
+    const cur = _ka.angleTo(_kb), want = Math.acos(clamp((la * la + lb * lb - d * d) / (2 * la * lb), -1, 1));
+    _kn.crossVectors(_ka, _kb); if (_kn.lengthSq() < 1e-8) _kn.copy(hint); _kn.normalize();
+    worldTurn(low, _kq.setFromAxisAngle(_kn, want - cur));
+    wr.getWorldPosition(_kw);
+    _ka.subVectors(_kw, _ks).normalize(); _kb.subVectors(target, _ks).normalize();
+    worldTurn(up, _kq.setFromUnitVectors(_ka, _kb));
+  }
+}
+// where the staff is for each moment of each move, in the farmer's own frame (x to his left, y up,
+// z ahead): the point between his hands and the way the pole points from there toward its tip
+function staffPose(t, move, G, D) {
+  const e = t * t * (3 - 2 * t), arc = Math.sin(Math.PI * t);
+  if (move === 0) {          // sweep: from back over the right side, round in front, out to the left
+    const a = lerp(-1.9, 1.7, e);
+    G.set(0.06 * Math.sin(a), 1.12 + 0.04 * arc, 0.3 + 0.04 * arc); D.set(Math.sin(a), 0.12 - 0.1 * arc, Math.cos(a));
+  } else if (move === 1) {   // overhead: raised high and back, then brought down hard in front
+    const b = lerp(-0.45, 1.75, e);
+    G.set(0, lerp(1.45, 1.08, e), lerp(0.2, 0.36, e)); D.set(0.06, Math.cos(b), Math.sin(b));
+  } else {                   // jab: level and straight ahead, driven out and drawn back
+    const k = Math.sin(Math.PI * Math.min(1, t * 1.25));
+    G.set(-0.03, 1.2, lerp(0.18, 0.36, k)); D.set(0.04, 0.04, 1);
+  }
+  D.normalize();
+}
+const _sg = new V3(), _sdv = new V3(), _sh = new V3(), _sl = new V3(), _sq = new T.Quaternion(), _su = new V3(0, 1, 0), _shR = new V3(), _shL = new V3();
+function updateStaffPose(f, dt) {
+  const on = G.weapon === 'staff' && G.staff;
+  staffMesh.visible = on && !G.fp;
+  if (!on) return;
+  const B = f.B, mv = G.staffMove || 0, swinging = G.staffT > 0;
+  const t = swinging ? clamp(G.staffT / STAFF_MOVES[mv].dur, 0, 1) : 0;
+  if (swinging) staffPose(t, mv, _sg, _sdv);
+  else { _sg.set(-0.02, 1.12, 0.3); _sdv.set(0.35, 0.72, 0.6).normalize(); }   // ready: across the body, tip up and forward
+  // the body turns into the sweep and leans into the strike and the jab
+  const k = swinging ? Math.sin(Math.PI * t) : 0;
+  if (mv === 0 && swinging) turnBone(B.Torso, 0, 1, 0, lerp(-0.45, 0.5, t * t * (3 - 2 * t)));
+  if (swinging && mv > 0) turnBone(B.Torso, 1, 0, 0, 0.18 * k);
+  // into world space, then both hands take hold of the pole a hand's width either side of the grip point
+  f.root.updateMatrixWorld(true);
+  _sg.applyMatrix4(f.root.matrixWorld);
+  _sdv.applyAxisAngle(_su, f.yaw);
+  _sh.copy(_sg).addScaledVector(_sdv, -0.12); _sl.copy(_sg).addScaledVector(_sdv, 0.12);
+  _shR.set(1, 0, 0).applyAxisAngle(_su, f.yaw); _shL.copy(_shR);
+  reachArm(B.UpperArmR, B.LowerArmR, B.WristR, _sh, _shR);
+  if (!f.torchK || f.torchK < 0.3) reachArm(B.UpperArmL, B.LowerArmL, B.WristL, _sl, _shL);
+  // the pole itself: most of its length out past the front hand
+  staffMesh.position.copy(_sg).addScaledVector(_sdv, 0.25);
+  staffMesh.quaternion.setFromUnitVectors(_su, _sdv);
 }
 function farmerHand(out) { farmer.root.updateMatrixWorld(true); return farmer.hBall.getWorldPosition(out); }
 
 const _tp = new V3(), _td = new V3();
+const _tz = new V3(0, 0, 1);
 function updateTorch() {
   const f = farmer, on = f.torchK > 0.5 && f.fall < 0.5 && !G.fp;
   f.torchMesh.visible = f.torchK > 0.3 && !G.fp;
@@ -172,5 +247,5 @@ function updateTorch() {
   f.beam.position.copy(_tp); f.beam.lookAt(f.torch.target.position);
   f.beam.material.opacity = 0.05 * f.torch.intensity / 9 * (1 + ENV.dust);
   // the torch body points the same way
-  if (f.torchMesh.visible) { f.torchMesh.parent.updateMatrixWorld(true); const q = new T.Quaternion(); f.torchMesh.parent.getWorldQuaternion(q); f.torchMesh.quaternion.setFromUnitVectors(new V3(0, 0, 1), _td.clone().applyQuaternion(q.invert())); }
+  if (f.torchMesh.visible) { f.torchAt.getWorldPosition(f.torchMesh.position); f.torchMesh.quaternion.setFromUnitVectors(_tz, _td); }
 }

@@ -40,6 +40,7 @@ h1,h2,.num{font-family:var(--hand);font-weight:400;letter-spacing:-.02em}
 #dogbar b{display:block;height:100%;width:100%;background:linear-gradient(90deg,#c9b06a,#8fd06b);border-radius:4px}
 #doghint{font-size:13px;color:var(--txt2)}#dogdir{font-size:14px;font-weight:700}
 #dogarrow{display:inline-block;transition:transform .1s}
+#cmp{display:block;filter:drop-shadow(0 1px 1.5px rgba(0,0,0,.55))}
 #xh{position:absolute;left:50%;top:50%;width:64px;height:64px;margin:-32px 0 0 -32px}
 #xh circle{fill:none}
 #nav{position:absolute;right:max(10px,env(safe-area-inset-right));top:50%;transform:translateY(-50%);display:flex;flex-direction:column;gap:5px;align-items:flex-end}
@@ -76,6 +77,7 @@ h1,h2,.num{font-family:var(--hand);font-weight:400;letter-spacing:-.02em}
 @media(max-width:700px){.keys{grid-template-columns:auto 1fr}}
 .wb{opacity:.55;transition:opacity .15s}.wb.sel{opacity:1}
 #store{font:17px var(--hand);color:#fff1da;margin-top:2px}
+#staffbox{display:none;margin-left:14px;padding-left:14px;border-left:2px solid rgba(255,255,255,.25);max-width:150px}#staffbox span{display:block;font:15px/1.1 var(--hand);color:#fff1da}
 #boombox{display:none;margin-left:14px;padding-left:14px;border-left:2px solid rgba(255,255,255,.25);max-width:190px}
 #bmn{font-size:48px;line-height:.85;color:#ffb35a}#bmi{display:block;font:16px/1.1 var(--hand);color:#fff1da}
 .keys kbd{font:17px var(--hand);padding:2px 9px;border-radius:5px;background:#f6ead3;color:#6e5e4c;box-shadow:2px 2px 0 #988b7b;white-space:nowrap;justify-self:start;transform:rotate(-4deg)}
@@ -119,7 +121,16 @@ h1,h2,.num{font-family:var(--hand);font-weight:400;letter-spacing:-.02em}
       <div class="stat"><b class="num" id="hwave">1</b><span>level</span></div>
       <div class="stat"><b class="num" id="hscore">0</b><span>score</span></div>
     </div>
-    <div class="stat" style="text-align:right"><b class="num" id="hcass">0</b><span>cassowaries about</span></div>
+    <div style="display:flex;flex-direction:column;align-items:flex-end;gap:6px">
+      <div class="stat" style="text-align:right"><b class="num" id="hcass">0</b><span>cassowaries about</span></div>
+      <svg id="cmp" viewBox="-50 -50 100 100" width="88" height="88" aria-label="directions to the three nearest cassowaries">
+        <circle r="44" fill="rgba(40,26,16,.28)" stroke="rgba(30,18,10,.55)" stroke-width="5"/>
+        <circle r="44" fill="none" stroke="rgba(255,241,218,.55)" stroke-width="1.4"/>
+        <path d="M0,-44 L-4,-36 L4,-36 Z" fill="#fff1da" stroke="rgba(30,18,10,.7)" stroke-width="1"/>
+        <g id="cmpL"></g>
+        <circle r="4.2" fill="#fff1da" stroke="rgba(30,18,10,.75)" stroke-width="1.5"/>
+      </svg>
+    </div>
   </div>
   <div id="threats"></div>
   <svg id="xh" viewBox="0 0 64 64" aria-hidden="true">
@@ -138,7 +149,8 @@ h1,h2,.num{font-family:var(--hand);font-weight:400;letter-spacing:-.02em}
   <div id="banner"><h2 id="bt"></h2><p id="bs"></p></div>
   <div id="toasts"></div>
   <div id="ballbox"><div id="bwrap" class="wb sel"><div id="bcount" class="num">20<small> / 20</small></div><div id="pips"></div><div id="store">300 spares at the house</div></div>
-    <div id="boombox" class="wb"><b id="bmn" class="num">0</b><span id="bmi"></span></div></div>
+    <div id="boombox" class="wb"><b id="bmn" class="num">0</b><span id="bmi"></span></div>
+    <div id="staffbox" class="wb"><b class="num" style="font-size:30px;color:#e9c58a">Staff</b><span>click: sweep, strike, jab</span></div></div>
   <div id="dogbox">
     <div class="row"><b id="dogname" class="num">Blue</b><span id="dogstate">wandering</span></div>
     <div id="dogbar"><b></b></div>

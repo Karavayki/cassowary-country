@@ -86,7 +86,7 @@ const sfx = {
 };
 
 // ---------- game state
-const G = { weapon: 'ball', boomCarry: 0, boomTier: 0, state: 'menu', locked: false, noLock: false, score: 0, wave: 1, levelT: 0, spawnT: 0, carry: 20, store: 300, off: 0, best: 0, charging: false, chargeT: 0, throwAnim: 0, dieT: 0, time: 0, ambT: 3 };
+const G = { weapon: 'ball', staff: false, staffT: 0, staffMove: 0, boomCarry: 0, boomTier: 0, state: 'menu', locked: false, noLock: false, score: 0, wave: 1, levelT: 0, spawnT: 0, carry: 20, store: 300, off: 0, best: 0, charging: false, chargeT: 0, throwAnim: 0, dieT: 0, time: 0, ambT: 3 };
 const P = { pos: new V3(0, 0, 8), vel: new V3(), yaw: 0, pitch: 0, vy: 0, ground: true, bob: 0, roll: 0 };
 const cass = [];
 const keys = {};
@@ -97,13 +97,14 @@ const pipsEl = $('pips');
 pipsEl.innerHTML = Array.from({ length: 20 }, () => '<i class="on"></i>').join('');
 let lastHeld = -1;
 function hudBalls() {
-  const n = heldCount(); const key = n + G.store * 100 + G.boomCarry * 100000 + G.boomTier * 1e7 + (G.weapon === 'boom' ? 1e9 : 0); if (key === lastHeld) return; lastHeld = key;
+  const n = heldCount(); const key = n + G.store * 100 + G.boomCarry * 100000 + G.boomTier * 1e7 + (G.weapon === 'boom' ? 1e9 : G.weapon === 'staff' ? 2e9 : 0) + (G.staff ? 4e9 : 0); if (key === lastHeld) return; lastHeld = key;
   $('bcount').innerHTML = n + '<small> / 20</small>';
   $('store').textContent = G.store > 0 ? G.store + ' spares at the house' : 'No spares left at the house';
   basket.fill.visible = G.store > 0;
   $('bwrap').classList.toggle('sel', G.weapon === 'ball');
   $('boombox').style.display = G.boomTier ? 'block' : 'none';
   $('boombox').classList.toggle('sel', G.weapon === 'boom');
+  $('staffbox').style.display = G.staff ? 'block' : 'none'; $('staffbox').classList.toggle('sel', G.weapon === 'staff');
   if (G.boomTier) { const st = boomStats(G.boomTier); $('bmn').textContent = G.boomCarry; $('bmi').textContent = `boomerang${G.boomCarry === 1 ? '' : 's'}, ${st.R} m reach, ${st.dmg} hit${st.dmg > 1 ? 's' : ''} each`; }
   heldBall.visible = G.weapon === 'ball' && n > 0; heldBoom.visible = G.weapon === 'boom' && G.boomCarry > 0;
   [...pipsEl.children].forEach((e, i) => e.classList.toggle('on', i < n));
@@ -118,6 +119,7 @@ function addScore(n) { G.score += n; $('hscore').textContent = G.score; }
 
 // ---------- throwing
 function startCharge() {
+  if (G.weapon === 'staff') { staffStrike(); return; }
   if (G.weapon === 'boom') { if (G.boomCarry > 0) { G.charging = true; G.chargeT = 0; } else { sfx.empty(); toast('No boomerang in hand. Fetch it, or press Q for balls', '#ffb35a'); } return; }
   if (heldCount() === 0) { sfx.empty(); toast(G.store > 0 ? 'Out of balls. Fetch them, or restock at the house' : 'Out of balls. Go fetch!', '#d9f23f'); return; }
   G.charging = true; G.chargeT = 0;
@@ -520,6 +522,12 @@ function nearestShade() {
   }
   return best;
 }
+// the nearest bird that is stalking, charging or about to kick the farmer, within r of him
+function attackerNear(r) {
+  let best = null, bd = r;
+  for (const c of cass) { if (c.state !== 'stalk' && c.state !== 'charge' && c.state !== 'windup' && c.state !== 'kick') continue; const d = Math.hypot(c.pos.x - P.pos.x, c.pos.z - P.pos.z); if (d < bd) { bd = d; best = c; } }
+  return best;
+}
 function threatNear(x, z, r) {
   let best = null, bd = r;
   for (const c of cass) { if (c.state === 'flee') continue; const d = Math.hypot(c.pos.x - x, c.pos.z - z); if (d < bd) { bd = d; best = c; } }
@@ -532,7 +540,7 @@ function whistle() {
   sfx.whistle();
   const wasSleeping = dog.state === 'sleep';
   dog.fatigue = Math.min(1, dog.fatigue + (wasSleeping ? 0.12 : 0.2));
-  dog.state = 'come'; dog.t = 0; dog.prey = null; dog.zzz.visible = false;
+  dog.state = 'come'; dog.t = 0; dog.prey = null; dog.zzz.visible = false; dog.checking = false;
   setTimeout(() => sfx.happyBark(dog.pos.x, dog.pos.z), wasSleeping ? 750 : 450);
 }
 // Blue growls as she sets off after a bird, then barks a handful of times as she runs it down
@@ -546,6 +554,18 @@ function updateDog(dt) {
   const pd = Math.hypot(P.pos.x - d.pos.x, P.pos.z - d.pos.z);
   let want = 0, face = d.yaw, tx = d.tgt.x, tz = d.tgt.z;
   const sp = dogSpeed();
+  // From level 3 up Blue grows more watchful, a little more each level until level 8: she wakes from
+  // her naps on her own, drops by now and then to check on the farmer, and goes for any bird that is
+  // closing in to attack him without waiting for the whistle. Levels 1 and 2 are unchanged.
+  const help = G.state === 'play' ? clamp((G.wave - 2) / 6, 0, 1) : 0;
+  if (help > 0 && d.state !== 'chase' && d.fatigue < 0.9) {
+    const atk = attackerNear(6 + 10 * help), reach = 25 + 45 * help;
+    if (atk && pd < reach) {
+      // asleep, she has to hear it first: the higher the level, the lighter she sleeps
+      const heard = d.state !== 'sleep' || rnd() < dt * (0.5 + 2.5 * help);
+      if (heard) { d.zzz.visible = false; d.fatigue = Math.min(1, d.fatigue + 0.06); d.checking = false; dogCharge(d, atk); }
+    }
+  }
   switch (d.state) {
     case 'wander': {
       want = 1.6;
@@ -553,7 +573,9 @@ function updateDog(dt) {
       // tired dogs look for shade
       if (d.fatigue > 0.18) { const s = nearestShade(); if (s) { d.state = 'toShade'; d.tgt.set(s.x, 0, s.z); d.t = 0; } }
       // she'll still go for a bird that wanders right past her
-      const c = threatNear(d.pos.x, d.pos.z, 9); if (c) { dogCharge(d, c); }
+      const c = threatNear(d.pos.x, d.pos.z, 9); if (c) { dogCharge(d, c); break; }
+      // on higher levels she trots over now and then to see how the farmer is getting on
+      if (help > 0 && d.t > 3 && pd > 10 && rnd() < dt * 0.05 * help) { d.state = 'come'; d.checking = true; d.t = 0; }
       break;
     }
     case 'toShade': {
@@ -572,14 +594,16 @@ function updateDog(dt) {
       } else if (d.sleepT > 4) {
         d.fatigue = Math.max(0, d.fatigue - dt * 0.035);
         if (d.fatigue <= 0) { d.zzz.visible = false; d.state = 'wander'; d.t = 0; dogWanderTarget(); }
+        // a lighter sleeper on higher levels: she wakes of her own accord and goes to check on him
+        else if (help > 0 && d.sleepT > 8 && rnd() < dt * 0.06 * help) { d.zzz.visible = false; d.state = 'come'; d.checking = true; d.t = 0; }
       }
       break;
     }
     case 'come': {
-      tx = P.pos.x; tz = P.pos.z; want = sp;
+      tx = P.pos.x; tz = P.pos.z; want = d.checking ? Math.min(sp, 3.2) : sp;   // a visit is a trot, a whistle a run
       const c = threatNear(P.pos.x, P.pos.z, 26);
       if (c && (pd < 12 || Math.hypot(c.pos.x - d.pos.x, c.pos.z - d.pos.z) < 12)) { dogCharge(d, c); }
-      else if (pd < 3.4) { d.state = 'sit'; d.t = 0; d.bored = rr(4, 8); d.vel = Math.min(d.vel, 1.2); }
+      else if (pd < 3.4) { d.state = 'sit'; d.t = 0; d.bored = rr(4, 8); d.vel = Math.min(d.vel, 1.2); d.checking = false; }
       break;
     }
     case 'sit': {
@@ -658,6 +682,7 @@ function updateWaves(dt) {
     $('hwave').textContent = G.wave;
     banner('Level ' + G.wave, 'More cassowaries are pushing in from the bush');
     grantBoomerangs(G.wave);
+    if (G.wave >= 5 && !G.staff) { G.staff = true; lastHeld = -1; hudBalls(); setTimeout(() => banner('A fighting staff', 'For close quarters: press 3 or Q, then click to sweep, strike and jab. Two quick hits send a bird packing.', 5), 7000); }
     sfx.wave();
     levelFlash();
     planDust();
@@ -784,6 +809,26 @@ function hudFrame(dt) {
     const d = Math.hypot(dx, dz); if (d < wd) { wd = d; nw = c; }
   }
   navRow('warn', nw && nw.pos);
+  // the little compass at the top right: the way to the three nearest cassowaries, relative to where
+  // the farmer faces; the nearest drawn boldest, the next two thinner and fainter
+  {
+    const near3 = cass.filter(c => c.alive && c.state !== 'flee').map(c => [c, Math.hypot(c.pos.x - P.pos.x, c.pos.z - P.pos.z)]).sort((a, b) => a[1] - b[1]).slice(0, 3);
+    const key = near3.map(([c, d]) => { const dx = c.pos.x - P.pos.x, dz = c.pos.z - P.pos.z; return Math.round(Math.atan2(Math.cos(P.yaw) * dx - Math.sin(P.yaw) * dz, -Math.sin(P.yaw) * dx - Math.cos(P.yaw) * dz) * 30) + ':' + Math.round(d); }).join('|');
+    if (key !== cmpKey) {
+      cmpKey = key; let svg = '';
+      near3.forEach(([c, d], i) => {
+        const dx = c.pos.x - P.pos.x, dz = c.pos.z - P.pos.z;
+        const a = Math.atan2(Math.cos(P.yaw) * dx - Math.sin(P.yaw) * dz, -Math.sin(P.yaw) * dx - Math.cos(P.yaw) * dz);
+        const len = 38 - 14 * clamp((d - 8) / 60, 0, 1);              // closer birds reach further out
+        const x = (Math.sin(a) * len).toFixed(1), y = (-Math.cos(a) * len).toFixed(1);
+        const wdt = [4.2, 2.6, 1.6][i], op = [1, 0.62, 0.38][i], col = c.state === 'charge' || c.state === 'windup' ? '#ff3a22' : '#ff8a3a';
+        svg = `<line x1="0" y1="0" x2="${x}" y2="${y}" stroke="rgba(25,14,8,${(0.8 * op).toFixed(2)})" stroke-width="${wdt + 3}" stroke-linecap="round"/>` +
+              `<line x1="0" y1="0" x2="${x}" y2="${y}" stroke="${col}" stroke-opacity="${op}" stroke-width="${wdt}" stroke-linecap="round"/>` +
+              `<circle cx="${x}" cy="${y}" r="${(wdt * 0.9 + 1.5).toFixed(1)}" fill="${col}" fill-opacity="${op}" stroke="rgba(25,14,8,${(0.8 * op).toFixed(2)})" stroke-width="1.5"/>` + svg;
+      });
+      $('cmpL').innerHTML = svg;
+    }
+  }
   navRow('ball', nb && nb.pos);
   navRow('boom', nm && nm.pos);
   navRow('house', STORE_PT);
@@ -794,6 +839,7 @@ function hudFrame(dt) {
 
 const STORE_PT = { x: HOUSE.x, z: HOUSE.z };
 const navEls = {};
+let cmpKey = '';
 function navRow(k, pt) {
   let e = navEls[k];
   if (!e) { const r = $('nv-' + k); e = navEls[k] = { r, ar: r.querySelector('.ar'), dm: r.querySelector('.dm'), last: '' }; }
@@ -956,9 +1002,56 @@ function updateBoom(b, dt) {
 }
 function switchWeapon(w) {
   if (!G.boomTier) { toast('Boomerangs come at level 2', '#ffb35a'); return; }
-  G.weapon = w || (G.weapon === 'ball' ? 'boom' : 'ball');
-  G.charging = false; lastHeld = -1; hudBalls();
+  if (w === 'staff' && !G.staff) { toast('The fighting staff comes at level 5', '#e9c58a'); return; }
+  const order = ['ball', 'boom'].concat(G.staff ? ['staff'] : []);
+  G.weapon = w || order[(order.indexOf(G.weapon) + 1) % order.length];
+  G.charging = false; G.staffT = 0; lastHeld = -1; hudBalls();
 }
+// ---------- the fighting staff (from level 5): a long hardwood pole swung kung fu style at close
+// quarters. Each click is the next move in a flowing combo: a wide sweep, an overhead strike, then a
+// straight jab. A bird hit twice in quick succession gives up its attack and runs off.
+const STAFF_MOVES = [
+  { name: 'sweep', dur: 0.46, reach: 2.7, arc: 1.4 },
+  { name: 'overhead', dur: 0.5, reach: 2.8, arc: 0.7 },
+  { name: 'jab', dur: 0.36, reach: 3.2, arc: 0.45 },
+];
+function staffStrike() {
+  if (G.staffT > 0) { if (G.staffT / STAFF_MOVES[G.staffMove].dur > 0.55) G.staffQueued = true; return; }
+  G.staffMove = G.time - (G.staffLast || -9) < 1.1 ? ((G.staffMove || 0) + 1) % STAFF_MOVES.length : 0;
+  G.staffT = 1e-4; G.staffLast = G.time; G.staffId = (G.staffId || 0) + 1;
+  noise({ t: 0.25, f: 700, f2: 2200, q: 1.2, g: 0.16 });            // the whoosh of the pole
+}
+function updateStaff(dt) {
+  if (!(G.staffT > 0)) return;
+  const mv = STAFF_MOVES[G.staffMove];
+  G.staffT += dt; const k = G.staffT / mv.dur;
+  if (k > 0.3 && k < 0.7 && G.state === 'play') {
+    const fx = Math.sin(farmer.yaw), fz = Math.cos(farmer.yaw);
+    for (const c of cass) {
+      if (!c.alive || c.state === 'flee' || c.staffId === G.staffId) continue;
+      const dx = c.pos.x - P.pos.x, dz = c.pos.z - P.pos.z, d = Math.hypot(dx, dz);
+      if (d > mv.reach || d < 0.05) continue;
+      const ang = Math.acos(clamp((dx * fx + dz * fz) / d, -1, 1));
+      if (ang > mv.arc) continue;
+      c.staffId = G.staffId; staffHit(c, dx / d, dz / d);
+    }
+    for (const pg of pigs) { const dx = pg.pos.x - P.pos.x, dz = pg.pos.z - P.pos.z; if (Math.hypot(dx, dz) < mv.reach && (dx * fx + dz * fz) > 0) wakePig(pg); }
+  }
+  if (k >= 1) { G.staffT = 0; if (G.staffQueued) { G.staffQueued = false; staffStrike(); } }
+}
+function staffHit(c, nx, nz) {
+  c.staffHits = (c.staffHits || []).filter(t => G.time - t < 1.6); c.staffHits.push(G.time);
+  tone({ f: 180, f2: 90, type: 'triangle', t: 0.12, g: 0.35, pan: panOf(c.pos.x, c.pos.z) });
+  noise({ t: 0.06, f: 1600, q: 2, g: 0.3, pan: panOf(c.pos.x, c.pos.z) });
+  c.kb.set(nx, 0, nz).multiplyScalar(4.5); c.flash = 1; c.ag = Math.max(0, c.ag - 0.25); c.speed = 0;
+  if (c.staffHits.length >= 2) {
+    sfx.yelp(c.pos.x, c.pos.z, 0.9); toast('Two quick whacks!', '#e9c58a'); driveOff(c);
+  } else {
+    sfx.yelp(c.pos.x, c.pos.z, 0.35); addScore(15); toast('Whack! +15', '#e9c58a');
+    c.state = 'stunned'; c.t = 0; c.stun = Math.max(c.stun || 0, 0.55); c.stars.visible = true;
+  }
+}
+
 
 // where the crosshair points: march along the camera ray until it meets the ground, up to a max range
 const _a = new V3(), _cf = new V3();

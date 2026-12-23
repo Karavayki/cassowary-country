@@ -121,6 +121,55 @@ await sim(5);
 const bm = await p.evaluate(() => { const w = window.__game; return w.G.boomCarry + w.booms.filter(b => b.state === 'rest' || b.state === 'loose').length; });
 check(bm === 10, 'the boomerang comes back or lands where it can be fetched');
 
+// the staff stays locked until level 5
+const locked = await p.evaluate(() => { const w = window.__game; w.switchWeapon('staff'); return w.G.weapon; });
+check(locked !== 'staff', 'the staff is locked before level 5');
+
+// on to level 5: full night, Blue more helpful, the staff unlocked
+await p.evaluate(() => { const w = window.__game; for (let l = 0; l < 3; l++) { w.G.levelT = 61; w.updateWaves(0.01); } w.G.god = true; for (const c of w.cass) c.alive = false; w.cass.length = 0; });
+await sim(4);
+s = await state();
+check(s.lvl === 5 && await p.evaluate(() => window.__game.G.staff), 'level 5 unlocks the fighting staff');
+
+// the torch barrel points along its beam in every pose
+const torchErr = await p.evaluate(() => {
+  const w = window.__game, T = window.THREE, z = new T.Vector3(), d = new T.Vector3(); let worst = 0, seen = 0;
+  w.ENV.tod = 1; for (let i = 0; i < 60; i++) w.tick(1 / 30);
+  const look = () => { if (!w.farmer.torchMesh.visible) return; seen++; z.set(0, 0, 1).applyQuaternion(w.farmer.torchMesh.quaternion); d.subVectors(w.farmer.torch.target.position, w.farmer.torch.position); worst = Math.max(worst, z.angleTo(d)); };
+  w.switchWeapon('ball');
+  for (let i = 0; i < 40; i++) { w.P.yaw += 0.13; w.P.pitch = Math.sin(i * 0.4) * 0.5; w.tick(1 / 30); look(); }
+  w.keys.KeyW = true; for (let i = 0; i < 40; i++) { w.tick(1 / 30); look(); }
+  w.keys.ShiftLeft = true; for (let i = 0; i < 40; i++) { w.P.yaw += 0.05; w.tick(1 / 30); look(); }
+  w.keys.KeyW = w.keys.ShiftLeft = false;
+  w.startCharge(); for (let i = 0; i < 20; i++) { w.tick(1 / 30); look(); } w.release(); for (let i = 0; i < 20; i++) { w.tick(1 / 30); look(); }
+  return seen ? worst * 180 / Math.PI : 999;
+});
+check(torchErr < 3, 'the torch barrel stays aligned with its beam (worst ' + torchErr.toFixed(1) + ' deg)');
+
+// Blue goes for a bird stalking the farmer on her own
+const blueSelf = await p.evaluate(() => {
+  const w = window.__game; w.dog.pos.set(w.P.pos.x + 25, 0, w.P.pos.z + 18); w.dog.state = 'wander'; w.dog.fatigue = 0.1; w.dog.t = 0;
+  w.spawnCass(); const c = w.cass[w.cass.length - 1]; c.pos.set(w.P.pos.x - 6, 0, w.P.pos.z - 6); c.state = 'stalk'; c.ag = 0.8;
+  for (let i = 0; i < 120 && w.dog.state !== 'chase'; i++) w.tick(1 / 30);
+  const st = w.dog.state; c.alive = false; w.cass.length = 0; return st;
+});
+check(blueSelf === 'chase', 'at level 5 Blue chases a bird closing in on the farmer by herself');
+
+// two quick staff hits make a charging bird give up and run
+await p.evaluate(() => { const w = window.__game; w.switchWeapon('staff'); w.dog.pos.set(150, 0, 150); w.dog.state = 'sleep'; });
+const staff = await p.evaluate(() => {
+  const w = window.__game; w.spawnCass(); const c = w.cass[w.cass.length - 1];
+  w.farmer.yaw = w.P.yaw + Math.PI; const fy = w.farmer.yaw;
+  c.pos.set(w.P.pos.x + Math.sin(fy) * 1.9, w.P.pos.y, w.P.pos.z + Math.cos(fy) * 1.9); c.state = 'charge'; c.ag = 1; c.hp = 9; c.yaw = fy + Math.PI;
+  w.staffStrike(); for (let i = 0; i < 16; i++) w.tick(1 / 30);
+  const first = c.state;
+  c.pos.set(w.P.pos.x + Math.sin(fy) * 1.9, w.P.pos.y, w.P.pos.z + Math.cos(fy) * 1.9);
+  w.staffStrike(); for (let i = 0; i < 16; i++) w.tick(1 / 30);
+  return first + ' ' + c.state;
+});
+check(staff === 'stunned flee', 'one staff hit stuns a charging bird, a quick second sends it running (' + staff + ')');
+await p.evaluate(() => { const w = window.__game; w.G.god = false; for (const c of w.cass) c.alive = false; w.cass.length = 0; });
+
 // one kick ends the run
 await p.evaluate(() => { const w = window.__game; w.dog.pos.set(150, 0, 150); w.dog.state = 'sleep'; w.spawnCass(); const c = w.cass[w.cass.length - 1]; c.pos.set(w.P.pos.x, 0, w.P.pos.z - 3); c.state = 'charge'; c.ag = 1; c.hp = 9; c.yaw = 0; });
 await sim(5);

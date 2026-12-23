@@ -10,11 +10,12 @@ addEventListener('keydown', e => {
     if (e.code === 'KeyV' && !e.repeat) { G.fp = !G.fp; toast(G.fp ? 'First person' : 'Third person'); }
     if (e.code === 'Digit1') switchWeapon('ball');
     if (e.code === 'Digit2') switchWeapon('boom');
+    if (e.code === 'Digit3') switchWeapon('staff');
     if (e.code === 'KeyP' || (e.code === 'Escape' && (G.noLock || !G.locked))) pause();
   }
 });
 addEventListener('keyup', e => { keys[e.code] = false; });
-addEventListener('wheel', e => { if (G.state === 'play' && G.boomTier && Math.abs(e.deltaY) > 20) switchWeapon(); }, { passive: true });
+addEventListener('wheel', e => { if (G.state === 'play' && G.boomTier && Math.abs(e.deltaY) > 20 && !(G.staffT > 0)) switchWeapon(); }, { passive: true });
 addEventListener('blur', () => { for (const k in keys) keys[k] = false; release(); });
 document.addEventListener('mousemove', e => {
   if (G.state !== 'play' || G.touch) return;
@@ -105,9 +106,10 @@ function updatePlayer(dt) {
   if (P.ground) P.bob += hs * dt * 1.7;
   if (G.charging) G.chargeT += dt;
   G.throwAnim = Math.max(0, G.throwAnim - dt * 3.2);
+  updateStaff(dt);
   // the farmer turns toward where they walk, and toward the crosshair when throwing
   const aimYaw = P.yaw + Math.PI;
-  if (G.charging || G.throwAnim > 0 || G.fp) farmer.yaw += angDiff(farmer.yaw, aimYaw) * Math.min(1, dt * 16);
+  if (G.charging || G.throwAnim > 0 || G.staffT > 0 || G.fp) farmer.yaw += angDiff(farmer.yaw, aimYaw) * Math.min(1, dt * 16);
   else if (hs > 0.4) farmer.yaw += angDiff(farmer.yaw, Math.atan2(P.vel.x, P.vel.z)) * Math.min(1, dt * 9);
   animateFarmer(dt, hs);
   placeCamera(dt, hs);
@@ -166,7 +168,7 @@ function clearWorld() {
 function newGame() {
   clearWorld();
   ENV.tod = 0; ENV.dust = 0; ENV.sunX = -0.78;
-  Object.assign(G, { dustA: -1, dustB: -1, dustStr: 0, score: 0, wave: 1, levelT: 0, spawnT: 4, carry: 20, store: 300, weapon: 'ball', boomCarry: 0, boomTier: 0, off: 0, charging: false, dieT: 0 });
+  Object.assign(G, { dustA: -1, dustB: -1, dustStr: 0, score: 0, wave: 1, levelT: 0, spawnT: 4, carry: 20, store: 300, weapon: 'ball', staff: false, staffT: 0, staffMove: 0, boomCarry: 0, boomTier: 0, off: 0, charging: false, dieT: 0 });
   $('hscore').textContent = 0; $('hwave').textContent = 1;
   P.pos.set(0, H(0, 8), 8); P.vel.set(0, 0, 0); P.yaw = 0; P.pitch = -0.12; P.roll = 0; P.vy = 0;
   farmer.fall = 0; farmer.yaw = Math.PI; camDist = 3.8;
@@ -363,7 +365,7 @@ function boot(d) {
   hudBalls();
   frame();
 }
-window.__game = { bats, DAY_CYCLE, H, floors, boxes, groundAt, HOUSE, sfx, guide, ring, boomTarget, boomStats, wild, pigs, plane, ENV, planDust, maxBirds, applyQuality, tick, farmer, aimPoint, G, P, balls, booms, grantBoomerangs, switchWeapon, updateWaves, cass, dog, sheep, spawnCass, whistle, startCharge, release, keys, hitCass, newGame, camera, renderer, scene };
+window.__game = { staffStrike, STAFF_MOVES, bats, DAY_CYCLE, H, floors, boxes, groundAt, HOUSE, sfx, guide, ring, boomTarget, boomStats, wild, pigs, plane, ENV, planDust, maxBirds, applyQuality, tick, farmer, aimPoint, G, P, balls, booms, grantBoomerangs, switchWeapon, updateWaves, cass, dog, sheep, spawnCass, whistle, startCharge, release, keys, hitCass, newGame, camera, renderer, scene };
 window.claude?.hot?.ready ? window.claude.hot.ready(boot) : boot(window.claude?.hot?.data ?? {});
 }
 </script>

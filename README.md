@@ -32,6 +32,10 @@ balls and boomerangs off them to shoo them back into the scrub.
   wide or at the edge of its reach and it may sail past. When a hit is all but certain, a dotted
   line of the flight and a ring on the bird fade gently in. Then it loops left and comes back to
   you. If it hits a bird or a tree it drops under an orange beam, and you have to go and fetch it.
+- **A fighting staff from level 5.** For close quarters the farmer can take up a long hardwood
+  staff and work it kung fu style. Each click is the next move in a flowing combo: a wide sweep,
+  an overhead strike, then a straight jab. One hit stuns a bird. Two hits in quick succession
+  convince it to give up the attack and scurry away.
 - **Close hits count more.** The nearer you are to the bird when a ball or boomerang hits it,
   the more it hurts its pride. Any hit from 3 m or less sends it running.
 - **Listen.** A bird that starts a charge at you lets out a deep, booming rumble. A hit bird
@@ -40,12 +44,16 @@ balls and boomerangs off them to shoo them back into the scrub.
   arf-arf, growls as she sets off after a bird and barks a few times as she runs it down.
 - **Where everything is.** A column at the right edge of the screen shows the way and the
   distance to the nearest loose ball, the nearest dropped boomerang, the house, the nearest
-  cassowary and Blue. A flashing red row warns you when a bird is chasing you from behind.
+  cassowary and Blue. A flashing red row warns you when a bird is chasing you from behind. A
+  small compass at the top right points to the three nearest cassowaries: the nearest is the
+  boldest line, the others thinner and fainter, and a line turns red while its bird is charging.
 - **Blue the sheepdog.** The birds are afraid of Blue and never kick her. Whistle and she comes
   running (stopping a couple of yards short of you), then chases the nearest cassowary off the farm. She has a short attention span and
   wanders off afterwards. Every call tires her a bit more, so she runs slower. When she's tired
   she finds a shady tree for a nap, and she only gets her speed back if you leave her
-  undisturbed for a while.
+  undisturbed for a while. From level 3 she grows more helpful, a little more each level: she
+  wakes from her naps on her own more often, trots over now and then to check on you, and goes
+  after a bird that gets close to kicking distance without waiting for the whistle.
 - **The sheep and the dog are safe.** Cassowaries never harm them. You are another matter.
 - **Rivals.** When two birds close in on you together, one of them sometimes loses heart and
   walks back twenty-odd metres before it tries again.
@@ -64,7 +72,8 @@ balls and boomerangs off them to shoo them back into the scrub.
   hides everything beyond a few dozen metres, thicker each time. The day goes round every seven
   levels: twilight sets in at level 3, dusk at 4, a moonlit night at 5, the dark before dawn at 6,
   dawn at 7 and day again at 8. After dark the farmer carries a torch in the
-  left hand, a narrow strong beam that points where you look.
+  left hand, a narrow strong beam that points where you look, with the torch itself pointing the
+  same way.
 - **One kick ends the run.** A bird about to kick crouches, lifts a leg and hisses. Step aside,
   back off or hit it first. A ball to the head stuns longer. The bar over a bird's head shows
   how worked up it is.
@@ -76,11 +85,11 @@ Cassowaries are endangered. In this game they only get a fright, never hurt.
 | Keyboard and mouse | |
 |---|---|
 | Mouse | look around (click the game first to capture the mouse) |
-| Left click | throw; hold for a harder, longer throw |
+| Left click | throw; hold for a harder, longer throw. With the staff: strike, click again for the next move |
 | W A S D | move; hold Shift to run |
 | Space | jump |
 | F | whistle for Blue |
-| Q, 1, 2 or mouse wheel | switch between tennis balls and boomerangs |
+| Q, 1, 2, 3 or mouse wheel | switch between tennis balls, boomerangs and (from level 5) the staff |
 | V | switch between the over-the-shoulder view and first person |
 | Esc or P | pause |
 | Arrow keys | turn, if your browser won't capture the mouse |
@@ -172,7 +181,8 @@ Some of the techniques:
 `tests/smoke.mjs` builds the page, opens it in headless Chromium and plays through the rules by
 stepping the game loop: throwing and picking up a ball, the house store, hitting a cassowary,
 whistling for Blue, climbing onto the verandah, the growing flock, getting and throwing a
-boomerang, and being kicked. It fails on any broken
+boomerang, the staff and its two-hit rule, Blue stepping in by herself at level 5, the torch
+barrel lining up with its beam, and being kicked. It fails on any broken
 rule or page error and saves screenshots to `smoke-shots/`. GitHub Actions runs it on every push.
 
 ## Hosting on GitHub Pages
