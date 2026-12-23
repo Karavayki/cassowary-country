@@ -154,8 +154,8 @@ const blueSelf = await p.evaluate(() => {
   const st = w.dog.state; c.alive = false; w.cass.length = 0; return st;
 });
 check(blueSelf === 'chase', 'at level 5 Blue chases a bird closing in on the farmer by herself');
-const rested = await p.evaluate(() => { const w = window.__game; w.dog.pos.set(w.P.pos.x + 60, 0, w.P.pos.z + 50); w.dog.state = 'wander'; w.dog.fatigue = 1; w.dog.t = 0;
-  let t = 0; for (; t < 120 && w.dog.fatigue > 0.02; t += 1 / 30) { w.G.levelT = 1; w.tick(1 / 30); } return t; });
+const rested = await p.evaluate(() => { const w = window.__game; for (const c of w.cass) c.alive = false; w.tick(1 / 30); w.dog.pos.set(w.P.pos.x + 60, 0, w.P.pos.z + 50); w.dog.state = 'wander'; w.dog.fatigue = 1; w.dog.t = 0;
+  let t = 0; for (; t < 120 && w.dog.fatigue > 0.02; t += 1 / 30) { w.G.levelT = 1; w.G.spawnT = 99; w.tick(1 / 30); } return t; });
 check(rested < 30, 'at level 5 a worn-out Blue is fresh again quickly (' + rested.toFixed(0) + ' s; about 33 s at level 1)');
 
 // two quick staff hits make a charging bird give up and run
@@ -182,6 +182,26 @@ const lie = await p.evaluate(() => { const w = window.__game, T = window.THREE, 
   const g = f.root.position.y, head = f.B.Head.getWorldPosition(new T.Vector3()).y - g, hips = f.B.Hips.getWorldPosition(new T.Vector3()).y - g; return [head, hips]; });
 check(lie[0] < 0.4 && lie[1] > -0.1, 'after the kick the farmer lies on the ground, not sunk upright (head ' + lie[0].toFixed(2) + ' m, hips ' + lie[1].toFixed(2) + ' m)');
 await shot('04-over');
+
+// after a kick: retry the lost level; fail that retry and you can also step back one level
+const kickNow = () => p.evaluate(() => { const w = window.__game; w.G.god = false; w.dog.pos.set(150, 0, 150); w.dog.state = 'sleep'; w.spawnCass(); const c = w.cass[w.cass.length - 1]; c.pos.set(w.P.pos.x, 0, w.P.pos.z - 2.2); c.state = 'charge'; c.ag = 1; c.hp = 9; c.yaw = 0; for (let i = 0; i < 150; i++) w.tick(1 / 30); return w.G.state; });
+const opts = () => p.evaluate(() => ['retry', 'back', 'again'].filter(id => getComputedStyle(document.getElementById(id)).display !== 'none').map(id => document.getElementById(id).textContent).join(' | '));
+let o1 = await opts();
+check(o1 === 'Retry level 5 | Start over', 'after a kick you can retry the level or start over (' + o1 + ')');
+await p.click('#retry');
+s = await state();
+const st5 = await p.evaluate(() => window.__game.G.staff);
+check(s.st === 'play' && s.lvl === 5 && st5 && s.carry === 20, 'retry starts level 5 again with its weapons');
+const ov2 = await kickNow();
+o1 = await opts();
+check(ov2 === 'over' && o1 === 'Retry level 5 | Back to level 4 | Start over', 'failing the retry also offers going back one level (' + o1 + ')');
+await p.click('#back');
+s = await state();
+check(s.st === 'play' && s.lvl === 4, 'going back starts level 4');
+await kickNow();
+await p.click('#again');
+s = await state();
+check(s.st === 'play' && s.lvl === 1 && s.score === 0, 'start over goes back to level 1');
 
 check(errors.length === 0, 'no page errors' + (errors.length ? ': ' + errors.join(' | ') : ''));
 await browser.close();

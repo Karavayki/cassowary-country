@@ -165,7 +165,24 @@ function clearWorld() {
   for (const b of booms) { b.state = 'pool'; b.g.visible = false; b.glow.visible = false; b.shaft.visible = false; }
   lastHeld = -1; hudBalls();
 }
-function newGame() {
+// Each level's starting point (score, birds shooed off, house spares), kept for this run so that
+// after a kick you can retry the level you lost, or step back one if a retry failed too.
+function snapLevel() { G.snaps[G.wave] = { score: G.score, off: G.off, store: G.store }; G.snaps.length = G.wave + 1; }
+function startAt(L) {
+  const sn = G.snaps[L] || { score: 0, off: 0, store: 300 }, snaps = G.snaps.slice(0, L + 1);
+  newGame(L);
+  G.snaps = snaps; G.retryOf = L;
+  Object.assign(G, { wave: L, score: sn.score, off: sn.off, store: sn.store });
+  $('hscore').textContent = G.score; $('hwave').textContent = L;
+  const ph = DAY_CYCLE[(L - 1) % DAY_CYCLE.length]; ENV.tod = ph.tod; ENV.sunX = ph.sunX;   // straight to that time of day
+  if (L >= 2) grantBoomerangs(L);
+  if (L >= 5) G.staff = true;
+  planDust();
+  for (let i = Math.round(maxBirds(L) * 0.5); i > 0; i--) spawnCass();
+  lastHeld = -1; hudBalls();
+  banner('Level ' + L, 'Back on your feet. Here they come again', 2.5);
+}
+function newGame(from) {
   clearWorld();
   ENV.tod = 0; ENV.dust = 0; ENV.sunX = -0.78;
   Object.assign(G, { dustA: -1, dustB: -1, dustStr: 0, score: 0, wave: 1, levelT: 0, spawnT: 4, carry: 20, store: 300, weapon: 'ball', staff: false, staffT: 0, staffMove: 0, boomCarry: 0, boomTier: 0, off: 0, charging: false, dieT: 0 });
@@ -179,7 +196,8 @@ function newGame() {
   $('touch').classList.toggle('on', !!G.touch);
   arm.visible = true;
   lastHeld = -1; hudBalls();
-  banner('Level 1', 'They are stirring in the scrub', 2.5);
+  G.snaps = []; G.retryOf = 0; snapLevel();
+  if (from === undefined || typeof from !== 'number') banner('Level 1', 'They are stirring in the scrub', 2.5);
   G.state = 'play';
   audioInit(); lock();
 }
@@ -190,11 +208,19 @@ function gameOver() {
   $('oscore').textContent = G.score; $('owave').textContent = G.wave; $('ooff').textContent = G.off; $('obest').textContent = G.best;
   $('overmsg').textContent = G.wave <= 1 ? 'A cassowary got you on level 1. Watch for the crouch, then step aside.' : `A cassowary got you on level ${G.wave}, with ${G.store} spare balls left at the house.`;
   $('hud').classList.remove('on'); $('touch').classList.remove('on');
+  // after a kick: retry the level you lost, or, if that was already a retry, step back one as well
+  const L = G.wave, again = G.retryOf === L;
+  $('retry').textContent = 'Retry level ' + L; $('retry').style.display = L > 1 ? '' : 'none';
+  $('back').textContent = 'Back to level ' + (L - 1); $('back').style.display = again && L > 2 ? '' : 'none';
+  $('again').textContent = L > 1 ? 'Start over' : 'Play again'; $('again').classList.toggle('alt', L > 1);
+  $('retrynote').textContent = L <= 1 ? '' : again && L > 2 ? 'Level ' + L + ' got you twice. You can try it again, or go back to level ' + (L - 1) + ' to warm up.' : 'Retrying starts the level fresh, with the score and house spares you had when it began.';
   show('over', true);
   if (document.pointerLockElement) document.exitPointerLock();
 }
-$('go').addEventListener('click', newGame);
-$('again').addEventListener('click', newGame);
+$('go').addEventListener('click', () => newGame());
+$('again').addEventListener('click', () => newGame());
+$('retry').addEventListener('click', () => startAt(G.wave));
+$('back').addEventListener('click', () => startAt(Math.max(1, G.wave - 1)));
 $('resume').addEventListener('click', resume);
 
 // ---------- main loop
@@ -365,7 +391,7 @@ function boot(d) {
   hudBalls();
   frame();
 }
-window.__game = { staffStrike, STAFF_MOVES, bats, DAY_CYCLE, H, floors, boxes, groundAt, HOUSE, sfx, guide, ring, boomTarget, boomStats, wild, pigs, plane, ENV, planDust, maxBirds, applyQuality, tick, farmer, aimPoint, G, P, balls, booms, grantBoomerangs, switchWeapon, updateWaves, cass, dog, sheep, spawnCass, whistle, startCharge, release, keys, hitCass, newGame, camera, renderer, scene };
+window.__game = { startAt, gameOver, staffStrike, STAFF_MOVES, bats, DAY_CYCLE, H, floors, boxes, groundAt, HOUSE, sfx, guide, ring, boomTarget, boomStats, wild, pigs, plane, ENV, planDust, maxBirds, applyQuality, tick, farmer, aimPoint, G, P, balls, booms, grantBoomerangs, switchWeapon, updateWaves, cass, dog, sheep, spawnCass, whistle, startCharge, release, keys, hitCass, newGame, camera, renderer, scene };
 window.claude?.hot?.ready ? window.claude.hot.ready(boot) : boot(window.claude?.hot?.data ?? {});
 }
 </script>

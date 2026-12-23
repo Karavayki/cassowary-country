@@ -80,7 +80,9 @@ balls and boomerangs off them to shoo them back into the scrub.
   same way.
 - **One kick ends the run.** A bird about to kick crouches, lifts a leg and hisses. Step aside,
   back off or hit it first. A ball to the head stuns longer. The bar over a bird's head shows
-  how worked up it is.
+  how worked up it is. After a kick you can retry the level you lost (with the score and house
+  spares you had when it began) or start over. If a retry gets you kicked again, you can also go
+  back one level to warm up.
 
 Cassowaries are endangered. In this game they only get a fright, never hurt.
 
@@ -187,7 +189,8 @@ stepping the game loop: throwing and picking up a ball, the house store, hitting
 whistling for Blue, climbing onto the verandah, the growing flock, getting and throwing a
 boomerang, the staff and its two-hit rule, Blue stepping in by herself at level 5, the torch
 barrel lining up with its beam, Blue's quicker recovery at level 5, and being kicked (the
-farmer has to end up lying on the ground). It fails on any broken
+farmer has to end up lying on the ground), and the retry, back-one-level and start-over choices
+after a kick. It fails on any broken
 rule or page error and saves screenshots to `smoke-shots/`. GitHub Actions runs it on every push.
 
 ## Hosting on GitHub Pages

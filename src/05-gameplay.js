@@ -564,7 +564,7 @@ function updateDog(dt) {
   // closing in to attack him without waiting for the whistle. Levels 1 and 2 are unchanged.
   const help = G.state === 'play' ? clamp((G.wave - 2) / 6, 0, 1) : 0, pro = dogPro();
   // awake, a fit working dog gets her breath back as she goes
-  if (pro > 0 && d.state !== 'sleep' && d.state !== 'chase') d.fatigue = Math.max(0, d.fatigue - dt * 0.012 * pro);
+  if (pro > 0 && d.state !== 'sleep' && d.state !== 'chase') d.fatigue = Math.max(0, d.fatigue - dt * (0.02 + 0.04 * pro));
   if (help > 0 && d.state !== 'chase' && d.fatigue < 0.9 + 0.08 * pro) {
     const atk = attackerNear(6 + 10 * help + 6 * pro), reach = 25 + 45 * help + 30 * pro;
     if (atk && pd < reach) {
@@ -602,7 +602,7 @@ function updateDog(dt) {
         d.fatigue = Math.max(0, d.fatigue - dt * 0.035 * (1 + 2.5 * pro));
         if (d.fatigue <= 0) { d.zzz.visible = false; d.state = 'wander'; d.t = 0; dogWanderTarget(); }
         // a lighter sleeper on higher levels: she wakes of her own accord and goes to check on him
-        else if (help > 0 && d.sleepT > 8 && rnd() < dt * (0.06 * help + 0.1 * pro)) { d.zzz.visible = false; d.state = 'come'; d.checking = true; d.t = 0; }
+        else if (help > 0 && d.sleepT > 8 && d.fatigue < 0.5 && rnd() < dt * (0.06 * help + 0.1 * pro)) { d.zzz.visible = false; d.state = 'come'; d.checking = true; d.t = 0; }
       }
       break;
     }
@@ -688,6 +688,7 @@ function updateWaves(dt) {
     G.levelT = 0; G.wave++;
     $('hwave').textContent = G.wave;
     banner('Level ' + G.wave, 'More cassowaries are pushing in from the bush');
+    snapLevel();
     grantBoomerangs(G.wave);
     if (G.wave >= 5 && !G.staff) { G.staff = true; lastHeld = -1; hudBalls(); setTimeout(() => banner('A fighting staff', 'For close quarters: press 3 or Q, then click to sweep, strike and jab. Two quick hits send a bird packing.', 5), 7000); }
     sfx.wave();

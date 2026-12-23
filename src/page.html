@@ -88,6 +88,8 @@ h1,h2,.num{font-family:var(--hand);font-weight:400;letter-spacing:-.02em}
 .btn:hover{background:#ea8a4c;transform:rotate(-2deg) scale(1.05)}
 .btn:focus-visible{outline:3px solid #fff;outline-offset:3px}
 .btn:active{transform:rotate(-2deg) translate(3px,3px);box-shadow:1px 1px 0 #8f4a22}
+.btn.alt{background:#efe3cf;color:#7d5a3e;box-shadow:4px 4px 0 #c9b597;font-size:22px;padding:8px 22px;min-height:46px;transform:rotate(1deg)}
+#over .btn{font-size:24px;padding:8px 24px;min-height:48px}
 .startrow{display:flex;flex-wrap:wrap;align-items:center;gap:14px 22px}
 .star{pointer-events:auto;display:inline-flex;align-items:center;gap:8px;padding:7px 14px 7px 11px;border:1.5px solid rgba(125,116,104,.35);border-radius:999px;color:var(--txt);text-decoration:none;font-size:14px;line-height:1.25;transform:rotate(1deg);transition:background .15s,border-color .15s,transform .15s}
 .star svg{flex:none;fill:#f2b33d;stroke:#b8741f;stroke-width:1.2;stroke-linejoin:round;transition:transform .3s}
@@ -201,7 +203,12 @@ h1,h2,.num{font-family:var(--hand);font-weight:400;letter-spacing:-.02em}
       <div><b class="num" id="ooff">0</b>birds shooed off</div>
       <div><b class="num" id="obest">0</b>best score</div>
     </div>
-    <button class="btn" id="again" type="button">Play again</button>
+    <div class="startrow">
+      <button class="btn" id="retry" type="button">Retry level 1</button>
+      <button class="btn alt" id="back" type="button">Back to level 1</button>
+      <button class="btn alt" id="again" type="button">Start over</button>
+    </div>
+    <p class="fine" id="retrynote" style="margin-top:14px"></p>
   </div>
 </div>
 
