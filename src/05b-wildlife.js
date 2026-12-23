@@ -216,6 +216,78 @@ const LOW_WILD = typeof MOBILE !== 'undefined' && MOBILE;
   for (let m = 0; m < wallabyMobs; m++) { const c = m === 0 ? nearHouse(34, 52) : wildSpot(50, 135); const n = Math.floor(rr(2, 5)); for (let i = 0; i < n; i++) { const w = makeWallaby(c.x + rr(-5, 5), c.z + rr(-5, 5)); w.home = c; wild.push(w); } }
   for (let m = 0; m < wombats; m++) { const c = m < 2 ? nearHouse(30, 55) : wildSpot(45, 125); const w = makeWombat(c.x, c.z); w.home = c; wild.push(w); }
 }
+// --- flying foxes: big fruit bats (about a metre across the wings) that come out as the light goes.
+// A small mob makes a slow, low pass over the farmer every so often at twilight, at night and before
+// dawn, with deep unhurried wingbeats, now and then a short glide, and a squabbling chatter.
+const BAT = {
+  body: std('#2b211c', { roughness: 0.9 }), collar: std('#8c4c24', { roughness: 0.9 }),
+  wing: std('#3a2b24', { roughness: 0.8, side: T.DoubleSide }), eye: std('#120c08', { roughness: 0.3 }),
+};
+const batWingGeo = (inner) => {
+  // a membrane with a scalloped trailing edge between the finger bones
+  const sh = new T.Shape(), L = inner ? 0.26 : 0.32;
+  if (inner) { sh.moveTo(0, 0.05); sh.lineTo(L, 0.06); sh.lineTo(L, -0.12); sh.quadraticCurveTo(L * 0.7, -0.08, L * 0.55, -0.16); sh.quadraticCurveTo(L * 0.3, -0.1, 0, -0.14); }
+  else { sh.moveTo(0, 0.06); sh.lineTo(L * 0.55, 0.05); sh.lineTo(L, -0.02); sh.quadraticCurveTo(L * 0.8, -0.05, L * 0.75, -0.13); sh.quadraticCurveTo(L * 0.55, -0.07, L * 0.42, -0.17); sh.quadraticCurveTo(L * 0.22, -0.09, 0, -0.12); }
+  const g = new T.ShapeGeometry(sh, 6); g.rotateX(-Math.PI / 2); return g;     // lies flat, span along +x, chord along z
+};
+const BWG = { inner: batWingGeo(true), outer: batWingGeo(false) };
+function makeBat() {
+  const g = new T.Group(); g.scale.setScalar(1.25);
+  const body = new T.Mesh(new T.SphereGeometry(0.075, 8, 6), BAT.body); body.scale.set(1, 0.85, 2.3); g.add(body);
+  const collar = new T.Mesh(new T.SphereGeometry(0.07, 8, 6), BAT.collar); collar.scale.set(1.05, 0.95, 0.9); collar.position.z = 0.13; g.add(collar);
+  const head = new T.Mesh(new T.SphereGeometry(0.05, 8, 6), BAT.body); head.scale.set(0.9, 0.9, 1.4); head.position.set(0, 0.01, 0.2); g.add(head);
+  for (const s of [-1, 1]) { const e = new T.Mesh(new T.ConeGeometry(0.014, 0.04, 4), BAT.body); e.position.set(s * 0.025, 0.05, 0.19); g.add(e); }
+  const wings = [];
+  for (const s of [-1, 1]) {
+    const sh = new T.Group(); sh.position.set(s * 0.05, 0.01, 0.07); g.add(sh);
+    const inner = new T.Mesh(BWG.inner, BAT.wing); inner.scale.x = s; sh.add(inner);
+    const el = new T.Group(); el.position.x = s * 0.26; sh.add(el);
+    const outer = new T.Mesh(BWG.outer, BAT.wing); outer.scale.x = s; el.add(outer);
+    wings.push({ s, sh, el });
+  }
+  g.visible = false; scene.add(g);
+  return { g, wings, ph: rr(0, TAU), rate: rr(1.6, 2.1), off: new V3(), glide: 0, bob: rr(0, TAU) };
+}
+const bats = { list: Array.from({ length: 7 }, makeBat), on: false, wait: rr(8, 16), t: 0, dur: 0, a: new V3(), b: new V3(), h: 7, chatT: 0 };
+function batChatter(x, z) {
+  const g = vol(x, z, 0.09); if (g < 0.01 || !A.ctx) return; const pn = panOf(x, z);
+  for (let i = 0; i < 4; i++) tone({ f: rr(1500, 2600), f2: rr(900, 1500), type: 'square', t: 0.05, g: g * rr(0.5, 1), delay: i * rr(0.05, 0.11), pan: pn });
+}
+function updateBats(dt) {
+  const dark = Math.max(ENV.night, ENV.dusk * 0.9);
+  const B = bats;
+  if (!B.on) {
+    B.wait -= dt;
+    if (B.wait <= 0 && dark > 0.35 && (G.state === 'play' || G.state === 'menu')) {
+      // a straight line that passes almost over the farmer's head
+      const ang = rr(0, TAU), side = rr(-5, 5), dx = Math.cos(ang), dz = Math.sin(ang);
+      const cx = P.pos.x - dz * side, cz = P.pos.z + dx * side;
+      B.a.set(cx - dx * 70, 0, cz - dz * 70); B.b.set(cx + dx * 70, 0, cz + dz * 70);
+      B.h = rr(5, 9); B.speed = rr(7, 9); B.dur = 140 / B.speed; B.t = 0; B.on = true; B.n = Math.floor(rr(4, 8));
+      B.list.forEach((bt, i) => { bt.off.set(rr(-4, 4), rr(-1.2, 1.2), -i * rr(2, 3.5) + rr(-1, 1)); bt.g.visible = i < B.n; });
+    } else if (dark <= 0.35) B.wait = Math.max(B.wait, 4);
+    return;
+  }
+  B.t += dt;
+  const k = B.t / B.dur, dir = _wv.subVectors(B.b, B.a).normalize(), yaw = Math.atan2(dir.x, dir.z);
+  B.chatT -= dt;
+  for (let i = 0; i < B.n; i++) {
+    const bt = B.list[i];
+    const kk = clamp(k + bt.off.z / 140, -0.2, 1.2);
+    const x = lerp(B.a.x, B.b.x, kk) + Math.cos(yaw) * bt.off.x, z = lerp(B.a.z, B.b.z, kk) - Math.sin(yaw) * bt.off.x;
+    bt.bob += dt * 1.3;
+    const y = Math.max(0, H(x, z)) + B.h + bt.off.y + Math.sin(bt.bob) * 0.5;
+    bt.g.position.set(x, y, z); bt.g.rotation.set(0, yaw, Math.sin(bt.bob * 0.7) * 0.15);
+    // deep wingbeats with the hand lagging the arm; now and then a short glide with wings held out
+    bt.glide = Math.max(0, bt.glide - dt); if (bt.glide <= 0 && rnd() < dt * 0.15) bt.glide = rr(0.6, 1.2);
+    bt.ph += dt * bt.rate * TAU * (bt.glide > 0 ? 0.15 : 1);
+    const amp = bt.glide > 0 ? 0.12 : 0.75;
+    for (const wg of bt.wings) { wg.sh.rotation.z = wg.s * (Math.sin(bt.ph) * amp + 0.08); wg.el.rotation.z = wg.s * (Math.sin(bt.ph - 0.9) * amp * 0.7 - 0.05); }
+  }
+  if (B.chatT <= 0) { B.chatT = rr(0.6, 1.6); const b0 = B.list[0].g.position; batChatter(b0.x, b0.z); }
+  if (k > 1.25) { B.on = false; B.list.forEach(bt => { bt.g.visible = false; }); B.wait = rr(14, 30); }
+}
+
 function wildTarget(a, range) { const h = a.home; for (let i = 0; i < 8; i++) { const x = h.x + rr(-range, range), z = h.z + rr(-range, range); if (!blocked(x, z, 1) && !farmClear(x, z, 3)) { a.tgt.set(x, 0, z); return; } } a.tgt.set(h.x, 0, h.z); }
 function updateWildlife(dt) {
   for (const a of wild) {
@@ -268,6 +340,7 @@ function updateWildlife(dt) {
   }
   pigBumps(dt);
   updatePlane(dt);
+  updateBats(dt);
 }
 function animEmu(a, dt) {
   const k = clamp(a.speed / 6, 0, 1.3);

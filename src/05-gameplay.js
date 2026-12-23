@@ -631,7 +631,8 @@ function updateDog(dt) {
   for (const [b, q, sc] of d.rest) { b.quaternion.copy(q); b.scale.copy(sc); }
   d.mixer.update(0);
   if (d.B.Tail2) d.B.Tail2.scale.setScalar(0.32);                  // bobbed tail
-  for (const s of ['L', 'R']) { const e = d.B['Ear2' + s]; if (e) e.rotateX(0.55); }   // ears tip over
+  // Aussie ears: smaller, high-set triangles that break forward and fold over at the tips
+  for (const s of ['L', 'R']) { const e1 = d.B['Ear1' + s], e2 = d.B['Ear2' + s], e3 = d.B['Ear3' + s]; if (e1) e1.scale.setScalar(0.8); if (e2) e2.rotateX(0.95); if (e3) e3.rotateX(0.45); }
   d.g.position.set(d.pos.x, H(d.pos.x, d.pos.z) - (sitting ? 0.02 : 0), d.pos.z);
   d.g.rotation.y = d.yaw;
 }
@@ -694,10 +695,21 @@ const PAL = {
 };
 const pal3 = (arr, t, out) => t < 0.5 ? out.set(arr[0]).lerp(_c2.set(arr[1]), t * 2) : out.set(arr[1]).lerp(_c2.set(arr[2]), t * 2 - 1);
 const num3 = (arr, t) => t < 0.5 ? lerp(arr[0], arr[1], t * 2) : lerp(arr[1], arr[2], t * 2 - 1);
+// light for each level of the day: tod 0 is full day, 0.36 the sun low and gold, 0.7 dusk, 1 night;
+// sunX says which side the sun is on (west in the evening, east in the morning)
+const DAY_CYCLE = [
+  { name: 'day', tod: 0, sunX: -0.78 }, { name: 'day', tod: 0, sunX: -0.78 },
+  { name: 'twilight', tod: 0.36, sunX: -0.78 }, { name: 'dusk', tod: 0.7, sunX: -0.78 },
+  { name: 'night', tod: 1, sunX: 0.78 }, { name: 'before dawn', tod: 0.85, sunX: 0.78 },
+  { name: 'dawn', tod: 0.42, sunX: 0.78 },
+];
 function updateEnv(dt) {
   const L = G.state === 'menu' ? 1 : G.wave;
-  const target = L <= 3 ? 0 : L === 4 ? 0.36 : L === 5 ? 0.7 : 1;
-  ENV.tod = lerp(ENV.tod, target, Math.min(1, dt * 0.09));
+  // a day goes by every seven levels: two of daylight, twilight setting in at level 3, dusk at 4,
+  // full moonlit night at 5, the dark before dawn at 6, dawn at 7, then day again at 8, and round again
+  const ph = DAY_CYCLE[(L - 1) % DAY_CYCLE.length];
+  ENV.tod = lerp(ENV.tod, ph.tod, Math.min(1, dt * 0.09));
+  ENV.sunX = lerp(ENV.sunX === undefined ? -0.78 : ENV.sunX, ph.sunX, Math.min(1, dt * (ENV.night > 0.8 ? 0.5 : 0.02)));
   const t = ENV.tod;
   ENV.dusk = sstep(0.05, 0.4, t) * (1 - sstep(0.65, 0.95, t));
   ENV.night = sstep(0.55, 0.95, t);
@@ -705,7 +717,7 @@ function updateEnv(dt) {
   const inDust = G.state === 'play' && G.dustA >= 0 && G.levelT > G.dustA && G.levelT < G.dustB;
   ENV.dust = lerp(ENV.dust, inDust ? (G.dustStr || 0.5) : 0, Math.min(1, dt * 0.45));
   // light: the sun sinks toward the horizon, then the moon takes over
-  SUN.set(-0.78, lerp(0.26, 0.035, sstep(0, 0.6, t)), -0.42).normalize();
+  SUN.set(ENV.sunX, lerp(0.26, 0.035, sstep(0, 0.6, t)), -0.42).normalize();
   ENV.light.copy(SUN).lerp(MOON, ENV.night).normalize();
   const tc = t;
   sun.color.copy(pal3(PAL.sun, tc, _c1)).convertSRGBToLinear(); sun.intensity = num3(PAL.sunI, tc) * (1 - 0.45 * ENV.dust);

@@ -165,7 +165,7 @@ function clearWorld() {
 }
 function newGame() {
   clearWorld();
-  ENV.tod = 0; ENV.dust = 0;
+  ENV.tod = 0; ENV.dust = 0; ENV.sunX = -0.78;
   Object.assign(G, { dustA: -1, dustB: -1, dustStr: 0, score: 0, wave: 1, levelT: 0, spawnT: 4, carry: 20, store: 300, weapon: 'ball', boomCarry: 0, boomTier: 0, off: 0, charging: false, dieT: 0 });
   $('hscore').textContent = 0; $('hwave').textContent = 1;
   P.pos.set(0, H(0, 8), 8); P.vel.set(0, 0, 0); P.yaw = 0; P.pitch = -0.12; P.roll = 0; P.vy = 0;
@@ -227,7 +227,7 @@ function applyQuality(level) {
   if (relink) scene.traverse(o => { if (o.material) (Array.isArray(o.material) ? o.material : [o.material]).forEach(m => { m.needsUpdate = true; }); });
   const gr = scene.userData.grass; if (gr) gr.count = Math.floor(gr.userData.full * q.grass);
   SWAY.flutter.value = level === 'low' ? 0 : 1;
-  flocks.forEach((fl, i) => fl.birds.forEach(b => { b.visible = level !== 'low' || i < 2 || i === 3; }));
+  flocks.forEach((fl, i) => fl.birds.forEach(b => { b.userData.q = level !== 'low' || i < 2 || i === 3; }));
   renderer.setPixelRatio(q.pr); renderer.setSize(innerWidth, innerHeight);
   const nm = level[0].toUpperCase() + level.slice(1);
   $('quality').textContent = qMode === 'auto' ? 'Auto: ' + nm : nm;
@@ -301,7 +301,9 @@ function tick(dt) {
     if (windWheel) windWheel.rotation.z -= dt * 2.4;
     if (scene.userData.hoist) scene.userData.hoist.rotation.y = Math.sin(G.time * 0.3) * 0.3;
     if (scene.userData.whirly) scene.userData.whirly.rotation.y += dt * (2 + Math.sin(G.time * 0.4));
+    const galahsOut = ENV.night < 0.5;   // galahs roost at night, when the flying foxes are about
     for (const fl of flocks) fl.birds.forEach((b, i) => {
+      b.visible = galahsOut && b.userData.q !== false; if (!b.visible) return;
       const a = G.time * fl.sp + i * 0.25, u = b.userData;
       const bx = fl.c.x + Math.cos(a) * fl.r + u.off.x, bz = fl.c.z + Math.sin(a) * fl.r + u.off.z;
       // low flocks follow the lie of the land, so they keep skimming just over the trees
@@ -361,7 +363,7 @@ function boot(d) {
   hudBalls();
   frame();
 }
-window.__game = { H, floors, boxes, groundAt, HOUSE, sfx, guide, ring, boomTarget, boomStats, wild, pigs, plane, ENV, planDust, maxBirds, applyQuality, tick, farmer, aimPoint, G, P, balls, booms, grantBoomerangs, switchWeapon, updateWaves, cass, dog, sheep, spawnCass, whistle, startCharge, release, keys, hitCass, newGame, camera, renderer, scene };
+window.__game = { bats, DAY_CYCLE, H, floors, boxes, groundAt, HOUSE, sfx, guide, ring, boomTarget, boomStats, wild, pigs, plane, ENV, planDust, maxBirds, applyQuality, tick, farmer, aimPoint, G, P, balls, booms, grantBoomerangs, switchWeapon, updateWaves, cass, dog, sheep, spawnCass, whistle, startCharge, release, keys, hitCass, newGame, camera, renderer, scene };
 window.claude?.hot?.ready ? window.claude.hot.ready(boot) : boot(window.claude?.hot?.data ?? {});
 }
 </script>

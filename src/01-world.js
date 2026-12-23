@@ -41,13 +41,27 @@ function patternChunk(s, kind, k) {
       diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.62, 0.08, 0.05), (thinA + thinB) * 0.6 * (1.0 - a * b)); }` : `
     { vec3 q = vPat * ${(k || 1).toFixed(4)};
       float n = pNoise(q) * 0.6 + pNoise(q * 2.3 + 7.0) * 0.4;
-      float fleck = pNoise(q * 6.0 + 3.0);
-      vec3 merle = vec3(0.27, 0.3, 0.35) * (0.8 + 0.35 * fleck);
-      vec3 coat = mix(merle, vec3(0.03, 0.03, 0.04), smoothstep(0.56, 0.62, n));
-      float legs = 1.0 - smoothstep(-0.24, -0.12, vPat.z);   // the dog model is z-up in its own space
-      coat = mix(coat, vec3(0.55, 0.22, 0.06), legs * ${kind === 'merleLight' ? '0.0' : '1.0'});
-      ${kind === 'merleLight' ? `float body = smoothstep(-0.02, 0.1, vPat.z) * (1.0 - (1.0 - smoothstep(-0.55, -0.42, vPat.y)) * (1.0 - smoothstep(0.32, 0.4, vPat.z)));
-      coat = mix(vec3(0.93, 0.91, 0.87), coat, body);` : ''}
+      float fleck = pNoise(q * 6.0 + 3.0), marble = pNoise(q * 1.7 + 11.0);
+      // blue merle: blue-grey marbled with darker smoke, then ragged black patches and fine ticking
+      vec3 merle = mix(vec3(0.25, 0.29, 0.35), vec3(0.12, 0.135, 0.17), smoothstep(0.35, 0.65, marble)) * (0.85 + 0.25 * fleck);
+      float edge = pNoise(q * 4.0 + 5.0) * 0.08;
+      vec3 coat = mix(merle, vec3(0.03, 0.03, 0.04), smoothstep(0.545, 0.575, n + edge));
+      coat = mix(coat, vec3(0.04, 0.04, 0.05), step(0.8, fleck) * 0.7);
+      vec3 copper = vec3(0.6, 0.26, 0.08) * (0.9 + 0.2 * fleck), white = vec3(0.94, 0.92, 0.88);
+      float legs = 1.0 - smoothstep(-0.24, -0.12, vPat.z);   // the dog model is z-up in its own space, nose at -y
+      ${kind === 'merleLight' ? `
+      // Aussie trim: copper legs with white feet, a white collar and chest, white muzzle and a narrow
+      // blaze up the face, copper cheeks; the rest of the underside copper
+      float feet = 1.0 - smoothstep(-0.7, -0.62, vPat.z);
+      float chest = (1.0 - smoothstep(-0.36, -0.26, vPat.y)) * smoothstep(-0.24, -0.14, vPat.z);
+      float face = (1.0 - smoothstep(-0.62, -0.55, vPat.y)) * smoothstep(0.3, 0.38, vPat.z);
+      float muzzle = 1.0 - smoothstep(-0.86, -0.8, vPat.y);
+      float blaze = 1.0 - smoothstep(0.035, 0.06, abs(vPat.x));
+      coat = copper;
+      coat = mix(coat, white, chest * (1.0 - face));
+      coat = mix(coat, mix(copper, white, max(muzzle, blaze)), face);
+      coat = mix(coat, white, feet);` : `
+      coat = mix(coat, copper, legs);`}
       diffuseColor.rgb = coat; }`));
 }
 class Toon extends THREE.MeshToonMaterial {

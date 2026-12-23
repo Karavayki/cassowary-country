@@ -155,7 +155,8 @@ function drawPips(c) {
 // with black patches, copper legs, white socks and chest, and a bobbed tail.
 const dog = (() => {
   const gl = ASSETS.dog, model = gl.scene;
-  const g = new T.Group(); model.scale.setScalar(0.27); g.add(model);
+  // a touch lower and longer than the husky it started as, for a sturdier Aussie outline
+  const g = new T.Group(); model.scale.set(0.284, 0.236, 0.296); g.add(model);
   model.traverse(o => {
     if (!o.isMesh) return;
     const pick = m => {
@@ -173,6 +174,39 @@ const dog = (() => {
   for (const c of gl.animations) { const a = mixer.clipAction(c); a.play(); a.setEffectiveWeight(0); A[c.name] = a; }
   const rest = Object.values(B).map(b => [b, b.quaternion.clone(), b.scale.clone()]);
   const zzz = new T.Sprite(new T.SpriteMaterial({ map: zzzTex, transparent: true, depthWrite: false })); zzz.scale.setScalar(0.5); zzz.position.set(0, 0.9, 0.3); zzz.visible = false; g.add(zzz);
+  // the Aussie coat: a full ruff and white bib round the neck, feathering behind the front legs, fluffy
+  // britches on the hind legs and a tuft on the bobbed tail. Each tuft rides on its bone, so it moves
+  // with her and leaves the rig and the clips exactly as they were.
+  {
+    model.updateMatrixWorld(true);
+    const furW = new T.MeshStandardMaterial({ color: col('#efe9dd'), skinning: false, noBlinds: true, flatShading: true });
+    const furG = new T.MeshStandardMaterial({ color: col('#454c57'), noBlinds: true, flatShading: true });
+    const furD = new T.MeshStandardMaterial({ color: col('#24262b'), noBlinds: true, flatShading: true });
+    const furC = new T.MeshStandardMaterial({ color: col('#93471a'), noBlinds: true, flatShading: true });
+    const blob = (r, seed) => jitter(new T.IcosahedronGeometry(r, 1), 0.35, seed);
+    const tuft = (bone, mat, pts) => {
+      const b = B[bone]; if (!b) return;
+      for (const [x, y, z, r, sx, sy, sz] of pts) {
+        const m = new T.Mesh(blob(r, Math.round(x * 97 + y * 53 + z * 31)), mat);
+        m.position.set(x, y, z); m.scale.set(sx || 1, sy || 1, sz || 1); m.castShadow = true;
+        g.add(m); m.updateMatrixWorld(true); b.attach(m);
+      }
+    };
+    const nk = B.Neck1.getWorldPosition(new V3()), hd = B.Head.getWorldPosition(new V3());
+    // ruff: grey merle over the top and sides of the neck, a white bib and collar underneath
+    const ruffTop = [], ruffBib = [];
+    for (let i = 0; i < 9; i++) { const a = -1.25 + i * 0.31; ruffTop.push([Math.sin(a) * 0.075, nk.y + 0.05 + Math.cos(a) * 0.04, nk.z + 0.01 + (i % 2) * 0.02, 0.05, 1, 1.1, 0.9]); }
+    for (let i = 0; i < 7; i++) { const a = -0.9 + i * 0.3; ruffBib.push([Math.sin(a) * 0.065, nk.y - 0.05 - Math.cos(a) * 0.035 - (i % 2) * 0.02, nk.z + 0.05 - Math.abs(Math.sin(a)) * 0.03, 0.05, 1, 1.15, 0.9]); }
+    ruffBib.push([0, nk.y - 0.11, nk.z + 0.02, 0.055, 1.2, 1.3, 0.9], [0, nk.y - 0.17, nk.z - 0.02, 0.05, 1.1, 1.2, 0.85]);
+    tuft('Neck1', furG, ruffTop); tuft('Neck1', furW, ruffBib);
+    tuft('Neck1', furD, [[0.06, nk.y + 0.07, nk.z - 0.03, 0.035], [-0.05, nk.y + 0.08, nk.z + 0.02, 0.03]]);
+    // britches: soft fur on the back of each hind thigh
+    for (const sd of ['L', 'R']) { const b = B['BackUpperLeg' + sd]; if (!b) continue; const p = b.getWorldPosition(new V3()), x = p.x * 1.05;
+      tuft('BackUpperLeg' + sd, furG, [[x, p.y + 0.01, p.z - 0.055, 0.034, 0.8, 1.2, 0.9], [x, p.y - 0.04, p.z - 0.065, 0.03, 0.75, 1.3, 0.85]]); }
+    // a fluffy stub where the tail was docked
+    { const p = B.Tail1.getWorldPosition(new V3()); tuft('Tail1', furG, [[0, p.y + 0.01, p.z - 0.03, 0.045, 1, 1, 1.2]]); tuft('Tail1', furD, [[0.015, p.y + 0.03, p.z - 0.05, 0.028]]); }
+    void hd;
+  }
   scene.add(g);
   return { g, model, B, A, mixer, rest, head: B.Head, zzz, pos: new V3(-6, 0, -12), yaw: 0.6, vel: 0, state: 'wander', tgt: new V3(), t: 0, phase: 0, idleT: 0, lieT: 0, fatigue: 0, sleepT: 0, prey: null, bored: 0, sit: 0, barkT: 0, lastWhistle: -9 };
 })();

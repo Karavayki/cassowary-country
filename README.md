@@ -52,15 +52,18 @@ balls and boomerangs off them to shoo them back into the scrub.
 - **Other locals.** Emus graze in small mobs, wallabies hop about and wombats waddle through the
   bush, more of them as dusk falls; some of each are in sight of the verandah, just past the
   sheep paddock. They keep their distance and none of them is your enemy. Galahs wheel over the
-  bush, and a few flocks skim low over the homestead and paddocks. About nine pigs sleep
+  bush by day, and a few flocks skim low over the homestead and paddocks. From twilight to
+  dawn they roost, and mobs of flying foxes, big fruit bats with a metre of wing, flap slowly
+  and low over your head, chattering as they go. About nine pigs sleep
   around the property and now and then trot off somewhere else. Bump one, or hit it with a ball,
   a boomerang, Blue or a bird, and it wakes up with an oink. Every few minutes a small bush
   plane drones across the sky.
 - **The flock grows fast.** A new level starts every minute, with a quick flash of light. The
   most birds on the farm at once grows faster than the levels: 5, 7, 9, 12, 16, 23, 31, then 32.
 - **Dust, dusk and night.** From level 3 a dust storm rolls through for part of each level and
-  hides everything beyond a few dozen metres, thicker each time. Level 4 is sunset, level 5
-  twilight, and from level 6 it's a moonlit night. At night the farmer carries a torch in the
+  hides everything beyond a few dozen metres, thicker each time. The day goes round every seven
+  levels: twilight sets in at level 3, dusk at 4, a moonlit night at 5, the dark before dawn at 6,
+  dawn at 7 and day again at 8. After dark the farmer carries a torch in the
   left hand, a narrow strong beam that points where you look.
 - **One kick ends the run.** A bird about to kick crouches, lifts a leg and hisses. Step aside,
   back off or hit it first. A ball to the head stuns longer. The bar over a bird's head shows
@@ -136,7 +139,8 @@ Some of the techniques:
   and side-arm throws are layered on top by turning the arm bones. Blue blends idle, sniffing,
   walk and gallop clips, and lies down flat on her side to sleep. Their clothes and coat are
   painted by the toon shader from each model's own rest-pose coordinates: a checked work shirt,
-  and a blue merle coat with copper legs and a bobbed tail. The farmer wears an Akubra-style hat
+  and a blue merle Aussie coat with copper cheeks and legs, a white blaze, muzzle, bib and feet, a
+  fluffy ruff and britches that ride on the bones, folded-over ears and a bobbed tail. The farmer wears an Akubra-style hat
   built in code.
 - **A Queenslander homestead.** The farmhouse stands on stumps behind a battened skirt, with
   weatherboard walls made of real overlapping boards, a steep corrugated-iron gable roof and a
