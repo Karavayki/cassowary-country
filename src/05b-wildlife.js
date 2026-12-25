@@ -155,14 +155,15 @@ const pigs = [];
     const pg = makePig(x, z); pigs.push(pg); wild.push(pg);
   }
 }
-function oink(x, z) {
+function oink(x, z, startled) {
   const g = vol(x, z, 0.35); if (g < 0.01 || !A.ctx) return;
   const pn = panOf(x, z), f = rr(150, 210);
+  if (sample(startled ? 'pigwake' : 'pig', g * (startled ? 2.4 : 2.5), pn)) return;
   for (let i = 0; i < 2; i++) { tone({ f: f * (i ? 0.85 : 1), f2: f * 0.7, type: 'sawtooth', t: 0.13, g, delay: i * 0.17, pan: pn }); noise({ t: 0.1, f: 600, q: 3, g: g * 0.6, delay: i * 0.17, pan: pn }); }
 }
 function wakePig(pg) {
   if (pg.state === 'sleep') { pg.state = 'graze'; pg.t = 0; }
-  pg.fear = 1.8; if (pg.oinkT <= 0) { oink(pg.pos.x, pg.pos.z); pg.oinkT = 1.2; }
+  pg.fear = 1.8; if (pg.oinkT <= 0) { oink(pg.pos.x, pg.pos.z, true); pg.oinkT = 1.2; }
 }
 // anything bumping into a pig wakes it: the farmer, Blue, sheep, cassowaries, the other wildlife, balls and boomerangs
 function pigBumps(dt) {
@@ -251,6 +252,7 @@ function makeBat() {
 const bats = { list: Array.from({ length: 7 }, makeBat), on: false, wait: rr(8, 16), t: 0, dur: 0, a: new V3(), b: new V3(), h: 7, chatT: 0 };
 function batChatter(x, z) {
   const g = vol(x, z, 0.09); if (g < 0.01 || !A.ctx) return; const pn = panOf(x, z);
+  if (sample('bats', g * 5.2, pn, { jitter: 0.05 })) return;
   for (let i = 0; i < 4; i++) tone({ f: rr(1500, 2600), f2: rr(900, 1500), type: 'square', t: 0.05, g: g * rr(0.5, 1), delay: i * rr(0.05, 0.11), pan: pn });
 }
 function updateBats(dt) {

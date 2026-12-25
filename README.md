@@ -129,12 +129,18 @@ three.js r128 and two Google Fonts load from public CDNs, so you need to be onli
 | `src/04-farmer.js` | The farmer: model, clothes, hat, clip blending, throws and the night torch |
 | `src/05-gameplay.js` | Sound, rules, cassowary behaviour, ball and boomerang physics, Blue, levels, HUD |
 | `src/05b-wildlife.js` | Emus, wallabies, wombats, pigs and the bush plane with its engine sound |
+| `assets/sounds/` | The recorded animal takes (name_N.mp3), embedded into the page by `build.sh` |
 | `src/06-main.js` | Input, player movement, cameras, menus and the main loop |
 
 Everything else is made in code: the farm, the cassowaries, sheep, emus, wallabies, wombats,
 pigs and the plane from simple shapes,
-textures painted on canvases, and all sounds synthesised with the Web Audio API. There are no
-image or audio files.
+and textures painted on canvases. There are no image files. The animals you hear (Blue's barks
+and growls, the pigs, the sheep, the magpies and the flying foxes) are real field recordings, a
+few seconds each, listed under Credits. Every one comes in several takes; the game never plays the
+same take twice in a row and nudges each one's pitch and loudness a little, so Blue never barks
+the same way twice running. The cassowaries' booms, squawks and hisses, the throws, hits and the
+plane are still synthesised with the Web Audio API, since no freely licensed cassowary recording
+could be found.
 
 Some of the techniques:
 
@@ -215,6 +221,20 @@ models, textures or sounds were copied from it; everything here was written from
   npm package, then trimmed (no backpack, fewer clips), resampled and quantized with
   [glTF-Transform](https://gltf-transform.dev/). CC0 asks for no credit; we give it anyway.
   See `assets/README.md`.
+- Animal sounds, trimmed, cleaned up, level-matched and converted to small mono MP3s in
+  `assets/sounds/`:
+  - Blue's barks and the sheep: [BigSoundBank](https://bigsoundbank.com/) by Joseph Sardin,
+    released under [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/): "Barking dog #1"
+    and "#2", "Old dog barking #1" and "#2", and "Sheep #1" to "#9".
+  - Pigs: Felix Blume (felix.blume on [Freesound](https://freesound.org/)), CC0: "A pig grunting,
+    grumbling and falling asleep" (158746) and "Four pigs screaming together" (434384).
+  - Blue's growls, from Freesound, all CC0: "Low dog growl" by randbsoundbites (829986), "Dog
+    Growling" by DaniloSFX (672736), "dog_growling_mono_4824.wav" by Mystikuum (401820) and
+    "dog_growling 1.wav" by 15GPanskaBokstefflova_Nicola (461519).
+  - Australian magpie and flying foxes: digifishmusic on Freesound, licensed under
+    [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/): "Australian Magpie - Gymnorhina
+    Tibicen - Carroling" (42189), "Flying Fox 1" (57555) and "Flying Fox 2" (57582). The clips
+    used here are short excerpts, filtered and level-matched.
 - Fonts: [Patrick Hand](https://fonts.google.com/specimen/Patrick+Hand) and
   [Barlow](https://fonts.google.com/specimen/Barlow) (SIL Open Font Licence), from Google Fonts.
 

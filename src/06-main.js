@@ -391,7 +391,7 @@ function boot(d) {
   hudBalls();
   frame();
 }
-window.__game = { startAt, gameOver, staffStrike, STAFF_MOVES, bats, DAY_CYCLE, H, floors, boxes, groundAt, HOUSE, sfx, guide, ring, boomTarget, boomStats, wild, pigs, plane, ENV, planDust, maxBirds, applyQuality, tick, farmer, aimPoint, G, P, balls, booms, grantBoomerangs, switchWeapon, updateWaves, cass, dog, sheep, spawnCass, whistle, startCharge, release, keys, hitCass, newGame, camera, renderer, scene };
+window.__game = { A, oink, batChatter, SAMP, sample, startAt, gameOver, staffStrike, STAFF_MOVES, bats, DAY_CYCLE, H, floors, boxes, groundAt, HOUSE, sfx, guide, ring, boomTarget, boomStats, wild, pigs, plane, ENV, planDust, maxBirds, applyQuality, tick, farmer, aimPoint, G, P, balls, booms, grantBoomerangs, switchWeapon, updateWaves, cass, dog, sheep, spawnCass, whistle, startCharge, release, keys, hitCass, newGame, camera, renderer, scene };
 window.claude?.hot?.ready ? window.claude.hot.ready(boot) : boot(window.claude?.hot?.data ?? {});
 }
 </script>

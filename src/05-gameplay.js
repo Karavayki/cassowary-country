@@ -6,6 +6,7 @@ function audioInit() {
   try {
     const C = new (window.AudioContext || window.webkitAudioContext)();
     A.ctx = C; A.master = C.createGain(); A.master.gain.value = 0.8; A.master.connect(C.destination);
+    loadSamples();
     const len = C.sampleRate * 2, buf = C.createBuffer(1, len, C.sampleRate), d = buf.getChannelData(0);
     for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
     A.noise = buf;
@@ -15,6 +16,29 @@ function audioInit() {
     const lfo = C.createOscillator(); lfo.frequency.value = 0.09; const lg = C.createGain(); lg.gain.value = 160; lfo.connect(lg); lg.connect(lp.frequency); lfo.start();
     src.connect(lp); lp.connect(wg); wg.connect(A.master); src.start();
   } catch (e) { A.ctx = null; }
+}
+// ---------- recorded samples (real dog, pig, sheep, bird and flying fox recordings, embedded by
+// build.sh as SND). Each sound has several takes; a call picks a different take from last time and
+// nudges its pitch and loudness a little, so repeats never sound identical. Until the samples are
+// decoded, or if a browser can't decode them, the synthesized versions below play instead.
+const SAMP = {}, lastTake = {};
+function loadSamples() {
+  if (!A.ctx || typeof SND === 'undefined') return;
+  for (const [file, b64] of Object.entries(SND)) {
+    const name = file.replace(/_\d+$/, ''), bin = Uint8Array.from(atob(b64), c => c.charCodeAt(0));
+    A.ctx.decodeAudioData(bin.buffer).then(buf => { (SAMP[name] = SAMP[name] || []).push(buf); }).catch(() => {});
+  }
+}
+function sample(name, g, pan = 0, { rate = 1, jitter = 0.07, delay = 0 } = {}) {
+  const C = A.ctx, list = SAMP[name]; if (!C || !list || !list.length) return false;
+  if (g < 0.004) return true;
+  let i = Math.floor(rnd() * list.length); if (list.length > 1 && i === lastTake[name]) i = (i + 1) % list.length; lastTake[name] = i;
+  const s = C.createBufferSource(); s.buffer = list[i]; s.playbackRate.value = rate * (1 + (rnd() * 2 - 1) * jitter);
+  const gn = C.createGain(); gn.gain.value = g * (0.85 + rnd() * 0.3);
+  s.connect(gn); let out = gn;
+  if (pan && C.createStereoPanner) { const p = C.createStereoPanner(); p.pan.value = pan; gn.connect(p); out = p; }
+  out.connect(A.master); s.start(C.currentTime + delay);
+  return true;
 }
 function tone({ f = 440, f2, type = 'sine', t = 0.2, g = 0.2, delay = 0, vib = 0, pan = 0 }) {
   const C = A.ctx; if (!C) return;
@@ -67,20 +91,20 @@ const sfx = {
     noise({ t: 1.2, f: 260, f2: 120, type: 'lowpass', q: 0.8, g: g * 0.5, pan: pn });
     noise({ t: 0.5, f: 3200, type: 'highpass', q: 0.5, g: g * 0.35, delay: 1.0, pan: pn }); },
   // Blue setting off after a bird: a low warning growl
-  growl: (x, z) => { const g = vol(x, z, 0.3), pn = panOf(x, z);
+  growl: (x, z) => { const g = vol(x, z, 0.3), pn = panOf(x, z); if (sample('growl', g * 1.4, pn)) return;
     tone({ f: 110, f2: 95, type: 'sawtooth', t: 0.7, g: g * 0.5, vib: 14, pan: pn });
     noise({ t: 0.7, f: 380, type: 'lowpass', q: 1.2, g: g * 0.6, pan: pn }); },
   // Blue answering the whistle: a bright, friendly arf-arf! that rises at the end, heard from far off
-  happyBark: (x, z) => { const g = Math.max(0.07, vol(x, z, 0.3)), pn = panOf(x, z);
+  happyBark: (x, z) => { const g = Math.max(0.07, vol(x, z, 0.3)), pn = panOf(x, z); if (sample('happy', g * 1.0, pn, { rate: 1.06 })) return;
     [[560, 820, 0], [620, 980, 0.2]].forEach(([f, f2, dl]) => { tone({ f, f2, type: 'sawtooth', t: 0.1, g: g * 0.7, delay: dl, pan: pn }); tone({ f: f * 2, f2: f2 * 2, type: 'triangle', t: 0.09, g: g * 0.35, delay: dl, pan: pn }); noise({ t: 0.07, f: 1500, q: 1.5, g: g * 0.3, delay: dl, pan: pn }); }); },
   hiss: (x, z) => noise({ t: 0.45, f: 3500, type: 'highpass', q: 0.5, g: vol(x, z, 0.4), pan: panOf(x, z) }),
   thud: () => { tone({ f: 90, f2: 30, type: 'sine', t: 0.5, g: 0.6 }); noise({ t: 0.25, f: 300, q: 0.8, g: 0.5 }); },
   empty: () => tone({ f: 220, f2: 180, type: 'square', t: 0.06, g: 0.05 }),
-  bleat: (x, z) => { const g = vol(x, z, 0.14); if (g < 0.01) return; tone({ f: rr(300, 380), type: 'sawtooth', t: 0.5, g, vib: 18, pan: panOf(x, z) }); },
+  bleat: (x, z) => { const g = vol(x, z, 0.14); if (g < 0.01) return; if (sample('sheep', g * 2.4, panOf(x, z))) return; tone({ f: rr(300, 380), type: 'sawtooth', t: 0.5, g, vib: 18, pan: panOf(x, z) }); },
   chirp: () => { const f = rr(1800, 3200), p = rr(-0.8, 0.8); for (let i = 0; i < 3; i++) tone({ f: f * rr(0.9, 1.2), f2: f * rr(0.6, 1.4), t: 0.08, g: 0.03, delay: i * 0.1, pan: p }); },
-  magpie: () => { const p = rr(-0.8, 0.8), b = rr(600, 900); [1, 1.5, 1.25, 2, 1.68, 1.5].forEach((m, i) => tone({ f: b * m, f2: b * m * rr(0.95, 1.1), t: 0.18, g: 0.035, delay: i * 0.13, pan: p })); },
+  magpie: () => { const p = rr(-0.8, 0.8), b = rr(600, 900); if (sample('magpie', 0.2, p, { jitter: 0.04 })) return; [1, 1.5, 1.25, 2, 1.68, 1.5].forEach((m, i) => tone({ f: b * m, f2: b * m * rr(0.95, 1.1), t: 0.18, g: 0.035, delay: i * 0.13, pan: p })); },
   whistle: () => { tone({ f: 1800, f2: 2600, t: 0.22, g: 0.16 }); tone({ f: 2600, f2: 1700, t: 0.3, g: 0.16, delay: 0.25 }); },
-  bark: (x, z) => { for (let i = 0; i < 2; i++) { tone({ f: 420, f2: 260, type: 'sawtooth', t: 0.09, g: vol(x, z, 0.2), delay: i * 0.18, pan: panOf(x, z) }); noise({ t: 0.08, f: 900, q: 1.5, g: vol(x, z, 0.12), delay: i * 0.18, pan: panOf(x, z) }); } },
+  bark: (x, z) => { if (sample('bark', vol(x, z, 0.2) * 1.4, panOf(x, z), { rate: 1.06 })) return; for (let i = 0; i < 2; i++) { tone({ f: 420, f2: 260, type: 'sawtooth', t: 0.09, g: vol(x, z, 0.2), delay: i * 0.18, pan: panOf(x, z) }); noise({ t: 0.08, f: 900, q: 1.5, g: vol(x, z, 0.12), delay: i * 0.18, pan: panOf(x, z) }); } },
   wave: () => [523, 659, 784].forEach((f, i) => tone({ f, t: 0.25, g: 0.12, delay: i * 0.12, type: 'triangle' })),
   clear: () => [784, 988, 1175, 1568].forEach((f, i) => tone({ f, t: 0.3, g: 0.1, delay: i * 0.1, type: 'triangle' }))
 };
