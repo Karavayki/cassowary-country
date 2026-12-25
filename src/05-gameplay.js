@@ -86,6 +86,11 @@ const sfx = {
     noise({ t: 0.35, f: 2600, q: 1.5, g: g * 0.35, delay: 0.05, pan: pn }); },
   // starting a charge at the farmer: the deep booming rumble cassowaries really make, then a rasping hiss
   roar: (x, z) => { const g = vol(x, z, 0.75), pn = panOf(x, z);
+    // a real cassowary's grunt (recorded), slowed a touch, over the deep sub-boom it carries that a
+    // phone microphone can't catch; without the recording, the synthesized rumble plays as before
+    if (sample('cass', g * 0.9, pn, { rate: 0.82, jitter: 0.06 })) {
+      tone({ f: 46, f2: 32, t: 1.3, g: g * 0.8, vib: 5, pan: pn });
+      noise({ t: 0.45, f: 3200, type: 'highpass', q: 0.5, g: g * 0.3, delay: 0.85, pan: pn }); return; }
     tone({ f: 52, f2: 34, t: 1.5, g, vib: 6, pan: pn });
     tone({ f: 96, f2: 62, type: 'sawtooth', t: 1.1, g: g * 0.22, vib: 9, pan: pn });
     noise({ t: 1.2, f: 260, f2: 120, type: 'lowpass', q: 0.8, g: g * 0.5, pan: pn });

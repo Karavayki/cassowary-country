@@ -135,12 +135,15 @@ three.js r128 and two Google Fonts load from public CDNs, so you need to be onli
 Everything else is made in code: the farm, the cassowaries, sheep, emus, wallabies, wombats,
 pigs and the plane from simple shapes,
 and textures painted on canvases. There are no image files. The animals you hear (Blue's barks
-and growls, the pigs, the sheep, the magpies and the flying foxes) are real field recordings, a
+and growls, the pigs, the sheep, the magpies, the flying foxes and a cassowary's charge
+grunt) are real field recordings, a
 few seconds each, listed under Credits. Every one comes in several takes; the game never plays the
 same take twice in a row and nudges each one's pitch and loudness a little, so Blue never barks
-the same way twice running. The cassowaries' booms, squawks and hisses, the throws, hits and the
-plane are still synthesised with the Web Audio API, since no freely licensed cassowary recording
-could be found.
+the same way twice running. A bird starting its charge grunts with a real cassowary's voice,
+over a deep synthesised sub-boom (real cassowaries boom lower than the recording's microphone
+could catch). Their squawks when hit, their frightened cries and hisses, the throws, hits and the
+plane are still synthesised with the Web Audio API: the only other cassowary recordings found
+are non-commercial or paid.
 
 Some of the techniques:
 
@@ -231,6 +234,8 @@ models, textures or sounds were copied from it; everything here was written from
   - Blue's growls, from Freesound, all CC0: "Low dog growl" by randbsoundbites (829986), "Dog
     Growling" by DaniloSFX (672736), "dog_growling_mono_4824.wav" by Mystikuum (401820) and
     "dog_growling 1.wav" by 15GPanskaBokstefflova_Nicola (461519).
+  - Cassowary charge grunts: "Ratites - Cassowary; Grunts" by TheKingOfGeeks360 on Freesound
+    (867853), CC0.
   - Australian magpie and flying foxes: digifishmusic on Freesound, licensed under
     [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/): "Australian Magpie - Gymnorhina
     Tibicen - Carroling" (42189), "Flying Fox 1" (57555) and "Flying Fox 2" (57582). The clips

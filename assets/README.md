@@ -22,7 +22,7 @@ npm package (version 0.2.0), whose NOTICE lists them as Quaternius models under 
 
 `assets/sounds/` holds short takes of real animal recordings, several per sound, named
 `NAME_N.mp3`. `build.sh` embeds them in the page. Each take was cut from the source below, given
-short fades, filtered where noted (high-pass on the magpie, flying foxes, pigs and growls),
+short fades, filtered where noted (high-pass on the magpie, flying foxes, pigs, growls and cassowary),
 level-matched, and saved as mono 22.05 kHz MP3 at 40 kbps. The game picks a different take each
 time and varies its pitch and loudness a little.
 
@@ -83,3 +83,7 @@ are credited here and in the main README, as their licence requires
 | `bats_3.mp3` | ["Flying Fox 1" by digifishmusic, Freesound](https://freesound.org/s/57555/) | CC BY 4.0 | 1.00 to 2.70 s |
 | `bats_4.mp3` | ["Flying Fox 1" by digifishmusic, Freesound](https://freesound.org/s/57555/) | CC BY 4.0 | 16.80 to 17.80 s |
 | `bats_5.mp3` | ["Flying Fox 1" by digifishmusic, Freesound](https://freesound.org/s/57555/) | CC BY 4.0 | 21.00 to 22.40 s |
+| `cass_1.mp3` | ["Ratites - Cassowary; Grunts" by TheKingOfGeeks360, Freesound](https://freesound.org/s/867853/) | CC0 1.0 | 0.08 to 0.77 s |
+| `cass_2.mp3` | ["Ratites - Cassowary; Grunts" by TheKingOfGeeks360, Freesound](https://freesound.org/s/867853/) | CC0 1.0 | 1.38 to 1.92 s |
+| `cass_3.mp3` | ["Ratites - Cassowary; Grunts" by TheKingOfGeeks360, Freesound](https://freesound.org/s/867853/) | CC0 1.0 | 2.65 to 3.12 s |
+| `cass_4.mp3` | ["Ratites - Cassowary; Grunts" by TheKingOfGeeks360, Freesound](https://freesound.org/s/867853/) | CC0 1.0 | 3.98 to 4.48 s |

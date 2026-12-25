@@ -203,9 +203,9 @@ await p.click('#again');
 s = await state();
 check(s.st === 'play' && s.lvl === 1 && s.score === 0, 'start over goes back to level 1');
 
-const snd = await p.evaluate(async () => { const w = window.__game; for (let i = 0; i < 40 && Object.values(w.SAMP).reduce((a, l) => a + l.length, 0) < 51; i++) await new Promise(r => setTimeout(r, 250));
+const snd = await p.evaluate(async () => { const w = window.__game; for (let i = 0; i < 40 && Object.values(w.SAMP).reduce((a, l) => a + l.length, 0) < 55; i++) await new Promise(r => setTimeout(r, 250));
   return Object.entries(w.SAMP).map(([k, l]) => k + ' ' + l.length).sort().join(', '); });
-check(/bark 8/.test(snd) && /growl 7/.test(snd) && /pig 8/.test(snd) && /pigwake 5/.test(snd) && /sheep 8/.test(snd) && /happy 5/.test(snd) && /magpie 5/.test(snd) && /bats 5/.test(snd), 'the recorded animal sounds all decode (' + snd + ')');
+check(/bark 8/.test(snd) && /growl 7/.test(snd) && /pig 8/.test(snd) && /pigwake 5/.test(snd) && /sheep 8/.test(snd) && /happy 5/.test(snd) && /magpie 5/.test(snd) && /bats 5/.test(snd) && /cass 4/.test(snd), 'the recorded animal sounds all decode (' + snd + ')');
 check(errors.length === 0, 'no page errors' + (errors.length ? ': ' + errors.join(' | ') : ''));
 await browser.close();
 if (failed) { console.log(`${failed} check(s) failed`); process.exit(1); }
